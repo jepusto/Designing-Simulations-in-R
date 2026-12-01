@@ -2,7 +2,7 @@ library( tidyverse )
 library( simhelpers )
 
 res <- readRDS( file = "results/simulation_CRT.rds" )
-head( res )
+head(res)
 
 sres <- 
   res |> 
@@ -19,6 +19,7 @@ sres <-
     power = mean( p_value <= 0.05 ),
     ESE_hat = mean( SE_hat ),
     SD_SE_hat = sd( SE_hat ),
+    df = 2 * mean( SE_hat^2 )^2 / var ( SE_hat^2 )
   ) |>
   mutate(
     clusters = as.factor(J),

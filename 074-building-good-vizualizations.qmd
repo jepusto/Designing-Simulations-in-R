@@ -20,15 +20,15 @@ source( "code/CRT-simulation-viz-setup.R" )
 Visualization should nearly always be the first step in analyzing simulation results.
 In the prior chapter, we saw a variety of examples primarily taken from published work, but those visualizations were not the initial drafts.
 Instead, the visualizations we presented were informed by prior analysis and, sometimes, experimentation. 
-In practice, getting to a good visualization often requires creating _many_ different graphs depicting different aspects of the data.
+In practice, arriving at a good visualization often requires creating _many_ different graphs depicting different aspects of the data.
 Final, more polished visualizations come from curating and refining the drafts that most effectively communicate the findings.
 In our work, we often generate a series of reports (using reproducible reporting formats such as Quarto or Rmarkdown) with comprehensive sets of charts that address each of our research questions.
-These initial documents are then discussed internally by the research team, further revised, and---sometimes after multiple cycles of discussion and revision---become the basis of our final visual presentations (such as the figures included in reports or manuscripts). 
+These initial documents are then discussed internally by the research team, further revised, and---sometimes after multiple cycles of discussion and revision---become the basis of our final visual presentations, such as the figures included in a report or manuscript. 
 
-In this chapter we first discuss four essential tools that we frequently use to construct an initial sets of visualizations: 
+In this chapter we first discuss four essential techniques that we frequently use to construct an initial sets of visualizations: 
 
-1.  **Subsetting**: If multifactor simulation results are too complex, start by exploring a subset of the simulation results, such as for a single level of a key factor.
-2.  **Many small multiples**: Plot many results in a single figure, with faceting to represent some simulation factors.
+1.  **Many small multiples**: Plot many results in a single figure, with faceting to represent some simulation factors.
+2.  **Subsetting**: Explore a subset of the simulation results, such as for a single level of a key factor.
 3.  **Bundling**: Group the results by a primary factor of interest, and then plot the performance measure as a boxplot so you can see how much variation there is within the levels of that factor.
 4.  **Aggregation**: Average the performance measure across some of the simulation factors, so you can see overall trends with respect to the remaining factors.
 
@@ -40,7 +40,7 @@ Do this especially if entire sets of simulation results are on radically differe
 You can further use color, shape, and line type to encode different factors.
 -->
 
-To illustrate these tools, we will walk through each one in turn, using as a running example our simulation of competing methods for analyzing a cluster RCT.\index{example!cluster randomized trial}
+To illustrate these techniques, we will walk through each one in turn, using as a running example our simulation of competing methods for analyzing a cluster RCT.\index{example!cluster randomized trial}
 Because our goal is to illustrate the _process_ of developing and iterating on visualizations of simulation results, we present example figures as working drafts, without polishing the titles, axis labels, or other aesthetic features of the plots.
 After presenting the four core tools, we show how we can use visualization to assess other performance metrics of interest, including true standard error, RMSE\index{performance measures!RMSE}, estimated standard errors, and coverage\index{performance measures!coverage}.
 We do not present detailed visualizations of validity or power; see @sec-power for more on those measures.
@@ -48,10 +48,10 @@ We do not present detailed visualizations of validity or power; see @sec-power f
 As a reminder, in the cluster RCT example, we have three methods for estimating the average treatment effect: linear regression of the student-level outcome onto treatment (with cluster-robust standard errors); aggregation, where we regress the cluster-level average outcome onto treatment (with heteroskedastic robust standard errors); and multilevel modeling with random effects.
 We have five simulation factors: school size (`n_bar`), number of schools (`J`), the intraclass correlation (`ICC`), the degree of variation in school size (`alpha`), and the relationship between school size and treatment effect (`size_coef`).
 We will start with visualizations of the bias of each method.
-Our goal is thus to understand the conditions under which each of the methods are biased estimators of the cluster-average treatment effect estimand.
+Our goal is then to understand the conditions under which each of the methods are biased estimators of the cluster-average treatment effect estimand.
 
 
-## Subsetting and many small multiples
+## Many small multiples
 
 _Small Multiples_ plots are figures that consist of many, related plots that follow a common layout [@Tufte1983visual].
 The individual plots are organized in a grid-like structure, with rows depending on one categorical variable and columns on another (this is a "facet grid").
@@ -59,13 +59,10 @@ Facet grids allow you plotting up to five aspects of a dataset: two for the face
 
 Small multiples plots generally allow for visualizations of up to _three simulation factors_.
 Of the five available aspects, we usually use one of these for method (if we are comparing methods) and one for the performance metric (the outcome), leaving three remaining aspects to assign to our simulation factors.
-In cases with more than three factors, an easy initial approach is pick three favorite factors and then filter all the simulation results down to specific levels for the remaining factors.
+In cases with more than three factors, an initial draft of a small multiples plot might use three favorite factors, for a subset of the simulation results selected for specific levels of the remaining factors.
 
-In our cluster-randomized experiment simulation, we might use subsetting to reduce the number of variables we need to worry about in an initial plot. 
-For instance, based on our knowledge of data from randomized trials in education, we would take an intra-class correlation of 0.20 to be reasonable and plausible in empirical settings. 
-We might further select an average cluster size of $\bar{n} = 80$, the middle level of the three we included.
-This leaves three remaining factors (the number of clusters `J`, the degree of association between cluster size and treatment effects `size_coef`, and the degree of variation in cluster sizes `alpha`), allowing us to plot all of the remaining variables for this selected subset of results.
-We then decide to plot bias (our performance measure) as a function of the number of clusters, with different lines for the different methods, and facets for the different levels of `size_coef` and `alpha`.
+In our cluster-randomized experiment simulation, we might use a small multiples plot to visualize the bias of the three estimation methods as a function of the number of clusters, with different lines for the different methods, and facets for the different levels of `size_coef` and `alpha`.
+As a first draft, we will look at the subset of results with an intra-class correlation of 0.20 and an an average cluster size of $\bar{n} = 80$:
 
 ```{r}
 #| code-fold: true
@@ -82,11 +79,33 @@ ggplot( sres_sub, aes( clusters, bias,
   geom_hline( yintercept = 0 )
 ```
 
-Each point represents the bias of one of our methods under one simulation scenarios.
+Each point represents the bias of one of our methods under one simulation scenario.
+We use both color and point shape to distinguish between the bias of different methods.
 Thus, we are looking at the raw results.
 We connect the points with lines to help us visually track which group of points goes with which method, making it easier to see trends within each of the small multiples.
 Our initial take-away from this plot is that linear regression appears to be very different from the other two methods, particularly in the lower right panel when there is a lot of site variation (`alpha = 0.80`) that relates to the outcome (`size_coef=0.2`).
-We also see that when `alpha` is 0 and `size_coef` is 0, we may also have a negative bias when $J = 5$.
+
+The structure of small multiples plots puts more emphasis on some of the design elements than on others.
+Consequently, when designing small multiples plots, it is useful to consider which of the simulation factors are most important to examine or compare.
+Broadly, the factors presented _within_ a single plot will be easiest to interpret because data for different levels of the factor will appear in closest proximity. 
+Thus, it often makes sense to encode estimation method using color or line-type, so that it is easy to compare the performance of different methods under a given set of simulation conditions. 
+For the remaining factors, the horizontal axis of the individual plot is the next-most proximal dimension, so it is useful to use it to encode the highest-priority factor. 
+The grid columns allow for the next-easiest comparisons because viewers can readily look across the plots aligned on the same row.
+Finally, the grid rows make for the most difficult visual comparisons, and so should usually be assigned to the lowest-priority factor.
+
+## Subsetting
+
+If multifactor simulation results are too complex to present in a single figure, one way to proceed is to look at just one _subset_ of the design. 
+We did exactly this in constructing the small-multiples plot showing the bias of the three estimators in our cluster-randomized experiment simulation.
+Here, we used subsetting to reduce the number of variables we need to worry about for an initial plot. 
+
+We do not need to make completely arbitrary choices about which subset of results to look at.
+Instead, our choices can be informed by context knowledge and considerations of relevance.
+For instance, based on our knowledge of data from randomized trials in education, we would take an intra-class correlation of 0.20 to be reasonable and plausible in many empirical settings. 
+We also selected an average cluster size of $\bar{n} = 80$, the middle level of the three we included, based on its typicality.
+This left three remaining factors (the number of clusters `J`, the degree of association between cluster size and treatment effects `size_coef`, and the degree of variation in cluster sizes `alpha`), allowing us to plot all of the remaining variables for this selected subset of results.
+
+In the small multiples plot for this subset of results, we notice that all three estimators have negative bias when $J = 5$, `alpha` is 0 and `size_coef` is 0 (the upper left panel of the grid).
 Before we get too excited about this surprising result, we add MCSEs to our plot to see if this is a real effect or just noise:
 
 ```{r}
@@ -168,12 +187,6 @@ Each boxplot shows both the central tendency of how well an estimator worked acr
 If the boxes are narrow, then we know that the factors within the bundle did not much impact performance.
 If the boxes are wide, then we know that the factors that vary within the bundle have a strong influence on performance.
 
-Bundled simulation results tend to be easier to interpret when the simulation has many runs per scenario, so that the MCSEs\index{Monte Carlo standard error} are small relative to the true variation in performance. 
-Consider a case where all the scenarios within a box have zero _true_ bias. 
-If the MCSE were large, the _estimated_ biases would still vary and we would see a wide boxplot when we should not.
-More generally, it is important to consider the MCSE of the estimates when interpretting the spread of boxplots showing bundled simulation results.
-
-
 To illustrate bundling, we replicate our small subset figure from above but use the full set of simulation results. Instead of subsetting results so that the individual points represents a single scenario with `n_bar=80` and `ICC = 0.20`, we plot _all_ the scenarios, using a boxplot to show the variation across the `n_bar` and `ICC` factors.
 We draw the boxes for the three methods side-by-side to facilitate comparison of the methods under a given set of conditions:
 
@@ -216,7 +229,12 @@ For example, we see that there is no bias, on average, for any method when the s
 <!--It is a bit more unclear, but it seems there is also virtually no bias on average when the size coefficient is 0 regardless of ICC, but the boxes get wider as ICC increases, making us wonder if something else is potentially going on.-->
 When the size coefficient is 0.2 and `alpha` is not 0,  we also see linear regression jump out from the other methods.
 
-The apparent outliers (long tails) for some of the boxplots suggest that the two remaining factors (ICC and cluster size) could relate to the degree of bias.
+Bundled simulation results tend to be easier to interpret when the simulation has many runs per scenario, so that the MCSEs\index{Monte Carlo standard error} are small relative to the true variation in performance. 
+Consider a case where all the scenarios within a box have zero _true_ bias. 
+If the MCSE were large, the _estimated_ biases would still vary and we would see a wide boxplot when we should not.
+More generally, it is important to consider the MCSE of the estimates when interpretting the spread of boxplots showing bundled simulation results.
+
+The apparent outliers (long tails) for some of the boxplots in the bundled small multiples plot suggest that the two remaining factors (ICC and cluster size) could relate to the degree of bias.
 Considering that we primarily see the ouliers when $J$ is small, it is also possible that they are attributable simply to Monte Carlo error.
 MCSE aside, a long tail means that some scenario in the box had a high level of estimated bias.
 We could try bundling along different aspects to see if either of the remaining factors (e.g., ICC) explains these differences.
@@ -236,7 +254,7 @@ ggplot( sres ) +
   theme_minimal() 
 ```
 
-We have some progress now: the long tails are primarily when the ICC is high, but we also see that MLM has bias when the ICC is 0, so long as alpha is nonzero.
+We have some progress now: the long tails are primarily when the ICC is high, but we also see that multilevel modeling has bias when the ICC is 0, so long as alpha is nonzero.
 
 Estimates of bias will be more unstable in smaller samples sizes because the estimators themselves are more unstable (recall the MCSE of bias is $SE/\sqrt{R}$, with $R$ the number of trials and $SE$ is the true standard error of the estimator).
 Because of this instability, the tails could still be MCSE, with some of our bias estimates being large due to random chance.
@@ -244,8 +262,8 @@ Alternately, perhaps there is still some specific combination of factors that ma
 In an actual analysis, we would need to further investigate these possibilities.
 
 When applying bundling, it is useful to group simulation scenarios so that the boxplots are relatively compact and most of the variation in performance represented _between_ boxes rather than within them. 
-Small boxes means that you have found a representation of the data where you know what is driving the variation in your performance measure, and that the factors bundled inside the boxes are less important.
-Of course, this will not be possible if all the simulation factors matter. 
+Small boxes means that we have found a representation of the data where we can see what is driving the variation in the performance measure, and that the factors bundled inside the boxes are less important.
+Of course, this will not be possible if _all_ the simulation factors influence performance. 
 In this case, the width of the boxes shows the extent to which the bundled factors matter relative to the factors explicitly represented in the plot.
 
 With only few trials per box, it is reasonable to wonder whether it would be better to represent each of the individual scenarios as a point, rather than only presenting summary statistics.
@@ -260,7 +278,7 @@ In this particular example, showing the individual points is still a bit clutter
 ggplot( sres ) +
   aes( alpha, bias, color = method, shape = method) + 
   facet_grid( size_coef ~ ICC, labeller = label_both ) +
-  geom_point( position = position_jitterdodge(jitter.width = 0.15, dodge.width=0.75 ) ) +
+  geom_point( position = position_jitterdodge(jitter.width = 0.30, dodge.width=0.75 ) ) +
   geom_hline( yintercept = 0 ) +
   theme_minimal() 
 ```
@@ -268,7 +286,7 @@ ggplot( sres ) +
 Using boxplots, even over so few points, notably clarifies the visualization.
 
 Bundling with boxplots does have drawbacks. 
-Using boxplots can make it difficult to identify trends because the viewer's eye tends to be drawn to the spread of the box and its tail.
+Using boxplots can make it somewhat difficult to identify trends because the viewer's eye tends to be drawn to the spread of the box and its tail.
 Using boxplots can also make for plots with large ranges due to the need to show full tails and outliers, which can compress meaningful differences across scenarios.
 Boxplots can also be artificially inflated by Monte Carlo error.
 A useful complement to bundling, which remedies many of these drawdbacks, is to aggregate results across scenarios, as we describe next.
@@ -276,22 +294,22 @@ A useful complement to bundling, which remedies many of these drawdbacks, is to 
 ## Aggregation {#sec-aggregation}
 
 Aggregation involves averaging a performance measure across one or more simulation factors to arrive at a single number representing average performance.
-Thus, aggregate involves collapse our simulation results down to fewer moving parts, making it easier to see how those parts work.
-A major advantage of aggregation over the bundling approach is we can have fewer replications per scenario.
-If the number of replicates within each scenario is small, then the performance measures for each scenario is estimated with a lot of error; the aggregate, by contrast, will be an average across many more replicates and thus give a good sense of _average_ performance.
-The averaging, in effect, gives a lot more replications per aggregated performance measure.
+Thus, aggregating involves collapsing the simulation results down to fewer moving parts, making it easier to see how the remaining factors work.
+A major advantage of aggregation over the bundling approach is that it works even with fewer replications per scenario.
+If the number of replicates within each scenario is small, then the performance measures for each scenario is estimated with a lot of Monte Carlo error.
+By contrast, the aggregate performance measure will have lower Monte Carlo error because it is an average across many more replicates.
 
-For our cluster RCT, we might aggregate our bias across our sample sizes as follows:
+For our cluster RCT, we might aggregate the bias results across sample sizes as follows:
 ```{r}
 ssres <- 
   sres |> 
-  group_by( method, size_coef, J, alpha ) |>
-  summarise( bias = mean( bias ) ) |>
-  mutate( clusters = as.factor(J) )
+  group_by( method, size_coef, clusters, alpha ) |>
+  summarise( bias = mean( bias ) )
 ```
 
-We now have a single bias estimate for each combination of `size_coef`, `J`, and `alpha`; we have collapsed 15 scenarios into one overall scenario that generalizes bias across different average cluster sizes and different ICCs.
-We can then plot, using many small multiples:
+We have collapsed 15 scenarios into one summary that describes the average bias across different cluster sizes and different ICCs.
+We are left with a single bias estimate for each combination of `size_coef`, `clusters`, and `alpha`, which  
+we can then visualize with a small multiples plot:
 
 ```{r agg_bias_plot_clusterRCT}
 #| code-fold: true
@@ -307,16 +325,16 @@ ggplot( ssres, aes( clusters, bias, color = method, group=method ) ) +
   theme_minimal()
 ```
 
-We now see quite clearly that as `alpha` grows, linear regression gets more biased if cluster size relates to average impact in the cluster (`size_coef = 0.2`).
-Our finding makes sense given our theoretical understanding of the problem---if size is not related to treatment effect, it is hard to imagine how varying cluster sizes would cause much bias.
+We now see quite clearly that as `alpha` grows, linear regression gets more biased under the conditions where cluster size is related to average impact in the cluster (`size_coef = 0.2`).
+This finding makes sense given our theoretical understanding of the problem; if size is not related to treatment effect, it is hard to imagine how varying cluster sizes would cause much bias.
 
-We are looking at an interaction between our simulation factors: we only see bias for linear regression when cluster size relates to impact and there is variation in cluster size.
+The plot we have created exhibits an interaction between simulation factors: we only see bias for linear regression when there is variation in cluster size and cluster size relates to impact.
 We also see that all the estimators have near zero bias when there is no variation in cluster size or the cluster size does not relate to outcome, as shown by the top row and left column of facets.
-Finally, we see the methods all likely give the same answers when there is no cluster size variation, given  the overplotted lines on the left column of the figure.
+Finally, we see that the bias of all three methods is _identical_ in the left column of the figure, indicating that all three methods give the same answers when there is no cluster size variation.
 
-So far we have learned that MLM does seem to react to ICC, and that LR reacts to `alpha` and `size_coef` in combination.
-We can continue to explore by changing our $x$-axis, e.g., to ICC.
-More broadly, with many levels of a factor, as we have with ICC, we can let ggplot aggregate directly by taking advantage of `geom_smooth()`.
+So far we have learned that multilevel modeling does seem to react to ICC, and that linear regression reacts to `alpha` and `size_coef` in combination.
+We can continue to explore by using the horizontal axis to represent a different simulation factor, such as ICC.
+With many levels of a factor, we can let ggplot handle the aggregation step by taking advantage of `geom_smooth()`.
 This leads to the following:
 
 ```{r}
@@ -326,38 +344,42 @@ This leads to the following:
 #| fig-width: 8
 #| fig-height: 4.5
 
-ggplot( sres, aes( ICC, bias, color = method,
-                 group=interaction(method,alpha) ) ) +
+ggplot( sres ) +
+  aes( ICC, bias, color = method) + 
   facet_grid( size_coef ~ alpha, labeller = label_both ) +
   geom_smooth( alpha=0.75, se=FALSE, method="loess", span=1.5 ) +
   geom_hline( yintercept = 0 ) +
   theme_minimal()
 ```
 
-Our story is growing clearer: LR becomes increasingly biased as alpha grows large and the cluster size relates to impact.
-MLM is also biased in these cases, but only when ICC is low (this is because it pushes towards person-weighting when there is little cluster-level variation in the outcome).
+Our story is growing clearer: when cluster sizes are related to impacts, linear regression becomes increasingly biased as `alpha` grows larger.
+Multilevel modeling is also biased in these cases, but only when ICC is low (this is because it pushes towards person-weighting when there is little cluster-level variation in the outcome).
 
-Our figure does have what appears to be a negative bias trend for `alpha = 0.5` and higher `ICC`---we expect this is Monte Carlo\index{Monte Carlo simulation} error, as we do not have a theoretical reason to expect bias here; simulations will often have unfortunate, and misleading, patterns that are driven by random chance.
-We could (and probably should) run further analyses or a second simulation to check our assumptions here.
+The smoothed bias plot shows what appears to be negative bias in all three methods when `alpha = 0.5` and `ICC` is high.
+We suspect that this pattern is Monte Carlo\index{Monte Carlo simulation} error because we do not have a theoretical reason to expect bias here.
+To check on this suspicion, we should run further analyses or further replications of the simulation to reduce the Monte Carlo error.
 
 Although aggregation involves hiding variation in one or more factors, we would argue that aggregation is still better than not having varied those factors in the first place.
 A performance measure averaged over a factor provides a more general representation of how well a method works than a performance measure for a single scenario, in which the factor is never varied in the first place.
+For example, suppse we average across ICC and site variation and find that our methods have different degrees of bias as a function of $J$.
+Because we aggregated, we would know that this a general trend across a range of scenarios defined by different ICC and site variation levels, rather than a specific one tied to a single ICC and amount of site variation.
+Furthermore, we could then follow-up to examine the stability of the trend under more specific scenarios.
+Had we not explored multiple scenarios, we would be left without any sense of how general the trend might be.
 
-For example, if we average across ICC and site variation, and see that our methods had different degrees of bias as a function of $J$, we would know that the found trend is a general trend across a range of scenarios defined by different ICC and site variation levels, rather than a specific one tied to a single ICC and amount of site variation.
-Our conclusions would then be more general: if we had not explored more scenarios, we would not have any sense of how general our found trend might be.
+A downside of aggregation is that it can conceal or smooth over a relevant source of variation in performance.
+For instance, suppose that linear regression has no bias under some scenarios but large bias under others. 
+If we aggregated over those scenarios, we might conclude that linear regression generally has only a moderate amount of bias, which is not a faithful summary of the real story.
+Because of this limitation, it is often helpful to pair aggregation with bundling, which preserves variation rather than concealing it.
+If a bundled boxplot shows that there is relatively little variation in the bundled factors, then aggregating over the same factors can lead to a clearer presentation that is nonetheless faithful to the overall pattern of results.
 
-That said, if some of our scenarios had no bias, and some had large bias, when we aggregated we would report that there is generally a moderate amount of bias.
-This would not be entirely faithful to the actual results.
-But when the initial boxplots show results generally in one direction or another, then aggregation can be quite faithful to the spirit of the results.
-
-
-Aggregation is powerful, but it can be misleading if you have scaling issues or extreme outliers.
+Another downside of aggregation is that it can be misleading if the results have scaling issues or extreme outliers.
 With bias, our scale is fairly well set, so we are good.
+<!-- JEP: What does "fairly well set" mean? -->
 But if we were aggregating standard errors over different sample sizes, then the larger standard errors of the smaller sample size simulations (and the greater variability in estimating those standard errors) would swamp the standard errors of the larger sample sizes.
 Usually, with aggregation, we want to average over something we believe does not change massively over the marginalized-out factors.
-To achieve this, we can often average over a relative measure (such as standard error divided by the standard error of some baseline method), which tend to be more invariant and comparable across scenarios.
+One way to achieve this is to average over a relative measure (such as standard error divided by the standard error of some baseline method), which tends to be more stable and comparable across scenarios.
 We will see more examples of this kind of aggregation later on.
-
+<!-- JEP: Do we present such examples? Include a cross-reference? -->
 Aggegation can also be tricky when averaging over some performance measures such as the Standard Error or RMSE.
 See @sec-aggregation-notes for a more detailed discussion of how to aggregate performance measures in general.
 
@@ -365,9 +387,9 @@ See @sec-aggregation-notes for a more detailed discussion of how to aggregate pe
 ## Comparing true SEs with standardization
 
 We just did a deep dive into bias.
-Uncertainty (standard errors) is another primary performance criterion of interest.
+Another primary performance measure of interest is the true standard error, which describes the degree of uncertainty in an estimator.
 As an initial exploration, we plot the standard error estimates from our cluster RCT simulation, using smoothed lines to visualize trends. We use `ggplot`'s `geom_smooth` to aggregate over `size_coef` and `alpha`, which we leave out of the plot.
-We include individual data points to visualize variation around the smoothed estimates:
+We include individual data points to visualize variation around the smoothed trend lines:
 
 ```{r}
 #| code-fold: true
@@ -388,14 +410,14 @@ First, standard error increases with the intraclass correlation (ICC).
 This is as expected: greater similarity within clusters reduces the effective sample size.
 Second, standard error decreases as the number of clusters (J) increases, which reflects the benefit of having more independent units of analysis.
 In contrast, increasing the cluster size (`n_bar`) has relatively little effect on the standard error (the rows of our facets look about the same).
-Lastly, all methods show fairly similar levels of standard error overall.
+Lastly, all three methods show fairly similar levels of standard error, especially when considered relative to the variation in standard error across scenarios.
 
-While we can extract all of these observations from the figure, the figure is  not ideal for _comparing_ our methods.
-The dominant influence of design features like ICC and sample size obscures our ability to detect meaningful differences between methods.
-In other words, even though SE changes across scenarios, it’s difficult to tell which method is actually performing better within each scenario.
+Although the figure allows the viewer to see all of these trends, it not ideal for _comparing_ the methods.
+The dominant influence of design features like ICC and sample size obscures what could still be meaningful differences between methods.
+Because the figure emphasizes variation in SE _across_ scenarios, it makes it difficult to tell which method  actually performs better _within_ each scenario.
 
-We can also view the same information by bundling over the left-out dimensions.
-We add `n_bar` to our bundles, instead of faceting by it, because maybe it does not matter that much:
+Another representation of the same performance measure is to bundle over the left-out dimensions.
+Rather than faceting by `n_bar`, we add it to the bundled factors because it does not appear to have much influence on standard error:
 ```{r}
 #| code-fold: true
 #| echo: !expr knitr::is_html_output()
@@ -403,17 +425,18 @@ We add `n_bar` to our bundles, instead of faceting by it, because maybe it does 
 #| fig-height: 3.5
 
 ggplot( sres ) +
-  aes( ICC, SE, color = method, group=paste0( ICC, method ) ) + 
+  aes( ICC, SE, color = method, fill = method, group = interaction(ICC, method) ) + 
   facet_grid( . ~  J, labeller = label_both ) +
-  geom_boxplot( width = 0.2, coef = Inf) + 
+  geom_boxplot( width = 0.2, alpha = 0.3, coef = Inf) + 
   scale_x_continuous( breaks = unique( sres$ICC)) +
   theme_minimal()
 ```
 
-Our plots are still dominated by the strong effects of ICC and the number of clusters (J). When performance metrics like standard error vary systematically with design features, it becomes difficult to compare methods meaningfully across scenarios.
+This plot is still dominated by the strong effects of ICC and the number of clusters (J). 
+When performance metrics like standard error vary systematically with design features, it is difficult to compare methods meaningfully across scenarios.
 
-To address this, we shift our focus through standardization.
-We want to shift from observations such as:
+Simulation results are often driven by broad design effects, which can obscure the specific methodological questions we care about.
+We want to move from observations such as:
 
 > “All my SEs are getting smaller,”
 
@@ -421,12 +444,12 @@ to conclusions such as:
 
 > “Estimator 1 has systematically higher SEs than Estimator 2 across scenarios.”
 
-Simulation results are often driven by broad design effects, which can obscure the specific methodological questions we care about.
-We can therefore standardize, by calculating a relative performance measure, to bring our desired comparisons to the forefront.
-One straightforward strategy for standardization is to compare each method’s performance to a designated baseline.
-In this example, we use Linear Regression (LR) as our baseline.
+To do so, we shift our focus through standardization.
 
-We standardize by, for each simulation scenario, dividing each method’s SE by the SE of LR, to produce `SE_scale`.
+Standardization involves calculating a relative performance measure that brings desired comparisons to the forefront.
+One straightforward strategy for standardization is to compare each method’s performance to a designated baseline.
+In this example, we use linear regression as our baseline.
+For each simulation scenario, we standardize by dividing each method’s SE by the SE of linear regression, to produce `SE_scale`.
 This relative measure, `SE_scale`, allows us to examine how much better or worse, across our scenarios, each method performs relative to a chosen reference method.
 
 ```{r}
@@ -437,8 +460,8 @@ ssres <-
   ungroup()
 ```
 
-We can then treat `SE_scale` as a measure like any other.
-Here we bundle, showing how relative SE changes by J, `n_bar` and ICC:
+We can then treat `SE_scale` as a performance measure like any other.
+Here we bundle, showing how relative SE changes by $J$, `n_bar` and `ICC`:
 
 ```{r}
 #| code-fold: true
@@ -446,23 +469,25 @@ Here we bundle, showing how relative SE changes by J, `n_bar` and ICC:
 #| fig-width: 8
 #| fig-height: 5.5
 
-ggplot( ssres, aes( ICC, SE_scale, color = method,
-                    group = interaction(ICC, method) ) ) +
+ggplot( ssres ) +
+  aes( ICC, SE_scale, color = method, fill = method, 
+       group = interaction(ICC, method) ) + 
   facet_grid( n_bar ~  J, labeller = label_both ) +
-  geom_boxplot( position="dodge", width=0.1 ) +
+  geom_boxplot( position="dodge", alpha = 0.3, width=0.1 ) +
+  scale_x_continuous( breaks = unique( sres$ICC)) +
   scale_y_continuous( labels = scales::percent_format() )
 ```
 
-The figure above shows how each method compares to LR across simulation scenarios.
-Aggregation clearly performs worse than LR when the Intraclass Correlation Coefficient (ICC) is zero.
-However, when the ICC is greater than zero, Aggregation yields improved precision.
-The Multilevel Model (MLM), in contrast, appears more adaptive.
+This figure shows how each method compares to linear regression across simulation scenarios.
+Aggregation clearly performs worse than linear regression when the Intraclass Correlation Coefficient (ICC) is zero.
+However, when the ICC is greater than zero, aggregation yields improved precision.
+In contrast, multilevel modelling appears to be more adaptive.
 It captures the benefits of aggregation when the ICC is high, but avoids the precision cost when ICC is zero.
-This adaptability makes MLM appealing in practice when the ICC is unknown or variable across contexts.
+This adaptability makes multilevel modelling appealing in practice when the ICC is unknown or variable across contexts.
 
-In looking at the plot we are seeing essentially identical rows and fairly similar columns.
-This suggests we should bundle the `n_bar` to get a cleaner view of the main patterns, and that we could also bundle over `J` as well.
-We finally can drop the `LR` results entirely, as it is the reference method and always has a relative SE of 1.
+In the bundled plot of the relative standard error, the patterns are essentially identical across rows and fairly similar across columns.
+This suggests that we could bundle over `n_bar` to get a cleaner view of the main patterns, and that we could also bundle over `J` as well.
+We can also drop the `LR` results entirely because it is the reference method and always has a relative SE of 1.
 
 ```{r}
 #| code-fold: true
@@ -472,27 +497,29 @@ We finally can drop the `LR` results entirely, as it is the reference method and
 
 ssres |> 
   filter( method != "LR" ) |>
-  ggplot( aes( ICC, SE_scale, color = method, 
-               group = interaction(ICC, method) ) ) +
+  ggplot() +
+  aes( ICC, SE_scale, color = method, fill = method, 
+               group = interaction(ICC, method) ) + 
   facet_grid( size_coef ~ alpha, labeller = label_both ) +
   geom_hline( yintercept = 1  ) +
-  geom_boxplot( position="dodge", width=0.1 ) +
+  geom_boxplot( position="dodge", alpha = 0.3, width=0.1 ) +
   scale_x_continuous( breaks=unique( ssres$ICC ) ) +
   scale_y_continuous( breaks=seq(90, 125, by=5 ) ) 
 ```
 
-The pattern is clear: when ICC = 0, Aggregation performs worse than LR, and MLM performs about the same.
-But as ICC increases, Aggregation and MLM both improve, and perform about the same to each other.
-This highlights the robustness of MLM across diverse conditions.
+The patterns are now crystal clear: when `ICC = 0`, aggregation performs worse than linear regression, and multilevel modeling performs about the same.
+As ICC increases, aggregation and multilevel modeling both improve, and perform about the same to each other.
+This highlights the robustness of multilevel modeling across diverse conditions.
 
-
-As a warning regarding Monte Carlo uncertainty: when standardizing results, it is important to remember that uncertainty in the baseline measure (here, LR) propagates to the standardized values.
+As a warning regarding Monte Carlo uncertainty: when standardizing results, it is important to remember that uncertainty in the baseline measure (here, linear regression) propagates to the standardized values.
 This should be considered when interpreting variability in the scaled results.
-Uncertainty for relative performance is generally tricky to assess.
+Broadly, it gets tricky to assess Monte Carlo uncertainty for relative performance measures.
+<!-- JEP: Should we say anything more about this? -->
 
-
-To clarify the main patterns, we then aggregate our `SE_scale` across the bundled simulation settings---relative performance is on the same scale, so averaging is now a natural thing to do.
-We have aggregated out sample sizes, and we go further and remove `size_coef` since it does not seem to matter much, given the above plot:
+To further clarify the main patterns in the bundled plot, we can average the `SE_scale` results across the bundled simulation settings. Aggregating is now a natural thing to do because relative performance is on a consistent scale across the bundled factors.
+We aggregate over the number of clusters and the average sample size per cluster. 
+Comparing the rows of the bundled plot, we also observe that `size_coef` does not seem to affect the relative standard errors, so we include it among the aggregation factors.
+This leaves us with just `alpha` and `ICC` as the remaining simulation factors, which we can represent with a simple, three-panel plot:
 
 ```{r}
 #| code-fold: true
@@ -506,28 +533,31 @@ s2 <-
   summarise( SE_scale = mean( SE_scale ) ) |>
   filter( method != "LR" )
 
-ggplot( s2, aes( ICC, SE_scale, color = method ) ) +
+ggplot( s2 ) +
+  aes( ICC, SE_scale, color = method ) + 
   facet_wrap( ~ alpha, labeller = label_both ) +
   geom_hline( yintercept = 1 ) +
   geom_point() + geom_line() +
   scale_y_continuous( labels = scales::percent_format() ) +
-  labs( title = "Average relative SE to Linear Regression",
-        y = "Relative Standard Error" )
+  labs( title = "Average Relative SE compared to linear regression",
+        y = "Average Relative Standard Error" )
 ```
 
-Our aggregated plot of the precision of aggregation and MLM relative to Linear Regression gives a simple story clearly told.
+This plot of the precision of aggregation and multilevel modeling relative to linear regression captures a simple story, clearly told.
 The performance of aggregation improves with ICC.
-MLM also has benefits over LR, and does not come at much cost when ICC is low.
-
+Multilevel modeling also has benefits over linear regression, and does not come at much cost when ICC is low.
 
 
 ## The Bias-SE-RMSE plot {#sec-bias-se-rmse-plot}
 
 \index{Bias-SE-RMSE plot}
 
-We can visualize bias and standard error together, along with RMSE, to get a rich  picture of performance.
-To illustrate, we subset to our scenarios where there is real bias for both LR and MLM (i.e., when ICC is 0; see findings under bias from above).
-We also subset to our middle values of `n_bar = 80` and our large `J = 80`, where uncertainty is small and thus the relative role of bias may be large.
+Thus far, we have focused on creating visualizations of a single performance measure at a time.
+With this approach, we landed on visualizations of bias and standard error that followed different structures because different factors influence the bias than those that influence uncertainty.
+Alternately, it can be useful to visualize multiple performance measures within one plot to provide a fuller picture of how an estimator or estimators work.
+In particular, the combination of bias, standard error, and RMSE provides a rich and informative view of estimator performance.
+
+To illustrate, we subset the sample size factors to look at the middle value of `n_bar = 80` and the largest number of clusters `J = 80`, and look at the conditions with `ICC = 0`, where uncertainty is small and thus the bias plays a relatively large role:
 
 ```{r}
 #| code-fold: true
@@ -535,62 +565,67 @@ We also subset to our middle values of `n_bar = 80` and our large `J = 80`, wher
 #| fig-width: 7
 #| fig-height: 5
 
-bsr <- sres |>
-  filter( n_bar == 80, J==80, ICC == 0 )
-
-bsr <- bsr |>
+bsr <- 
+  sres |>
+  # subset
+  filter( n_bar == 80, J==80, ICC == 0.0 ) |>
   dplyr::select( -R, -power, -ESE_hat, -SD_SE_hat ) |>
-  pivot_longer( cols=c("bias","SE","RMSE"),
-                names_to = "measure",
-                values_to = "value" ) |>
+  # combine performance measures
+  pivot_longer( 
+    cols=c("bias","SE","RMSE"),
+    names_to = "measure",
+    values_to = "value" 
+  ) |>
+  mutate(
+    measure = factor(measure, levels = c("bias","SE","RMSE"))
+  ) |> 
+  # aggregate performance measures
   group_by( measure, size_coef, method, ICC, alpha ) |>
-  summarise( value = mean( value ),
-             n = n() )
+  summarise( 
+    value = mean( value ),
+    n = n() 
+  )
 
-bsr$measure = factor( bsr$measure, 
-                      levels=c("bias", "SE", "RMSE"),
-                      labels =c("bias", "SE", "RMSE" ) )
 
-ggplot( bsr, aes( as.factor(alpha), value, color = method,
-                  group = method )) +
+ggplot( bsr ) +
+  aes( as.factor(alpha), value, color = method, group = method ) + 
   facet_grid( size_coef ~ measure ) +
   geom_line() + geom_point() +
   labs( y = "", x = "Site Variation" )  +
   geom_hline( yintercept = 0 ) +
-  theme( legend.position="bottom",
-         legend.direction="horizontal", 
-         legend.key.width=unit(1,"cm"),
-         panel.border = element_blank() )
+  theme( 
+    legend.position="bottom",
+    legend.direction="horizontal", 
+    legend.key.width=unit(1,"cm"),
+    panel.border = element_blank() 
+  )
 
 ```
 
-The combination of bias, standard error, and RMSE provides a rich and informative view of estimator performance.
-The top row represents settings where effect size is independent of cluster size, while the bottom row reflects a correlation between size and effect.
-We see how bias, SE and RMSE grow as site variation increases (moving rightward in each panel).
-Notably, when effect size is related to cluster size (bottom row), both linear regression and MLM exhibit significant bias, leading to notable increase in RMSE over SE.
-In contrast, when effect size is unrelated to cluster size (top row), all methods show minimal bias, and the SEs are about the same; that said, we see aggregation paying a penalty as variation cluster size increases.
-Overall, we see RMSE is primarily driven by SE.
+The top row represents settings where effect size is independent of cluster size, while the bottom row represents settings in which there is a correlation between cluster size and impact.
+The plot illustrates how bias, SE and RMSE grow as site variation increases (moving rightward in each panel).
+When effect size is related to cluster size (bottom row), both linear regression and multilevel modeling exhibit substantial bias, leading to a clear increase in RMSE above and beyond SE.
+In contrast, when effect size is unrelated to cluster size (top row), all methods show minimal bias and the SEs are about the same. 
+That said, the plot also makes clear that aggregation comes with a penalty of increased uncertainty as variation cluster size increases.
+Overall, the differences in SE across methods are small and are thus not the main reason for differences in accuracy.
+Although SE is the predominant component of RMSE, bias is the main driver of _differences_ in estimator performance.
 
-The Bias-SE-RMSE visualization directly illustrates the canonical relationship:
-
+This Bias-SE-RMSE visualization directly illustrates the canonical relationship
 $$ \text{RMSE}^2 = \text{Bias}^2 + \text{SE}^2 $$
-
 The plot shows overall performance (RMSE) decomposed into into its two fundamental components: systematic error (bias) and variability (standard error).
-Here we see how bias for LR, for example, is dominant when site variation is high.
-The differences in SE across methods are small and are thus not the main reason for differences in overall estimator performance; bias is the main driver.
-
 This is the kind of diagnostic plot we often wish were included in more applied simulation studies.
-
 
 
 ## Assessing the quality of the estimated SEs
 
-So far we have examined the performance of our _point estimators_.
-We next look at ways to assess our _estimated_ standard errors.
-A good first question is whether they are _calibrated_ (about the right size on average) across all the scenarios.
+So far we have examined the visualizations of performance measures for  _point estimators_.
+Next, we wil look at visualizations for _estimated_ standard errors.
+Usually, our initial and primary question about estimated standard is whether they are _well-calibrated_, or about the right size on average, across scenarios.
+When assessing estimated standard errors, it is important to see if they are consistently the right size across the scenarios.
+Because of this, bundling can be an especially useful visualization technique.
 
-When assessing estimated standard errors it is very important to see if they are _reliably_ the right size across the scenarios, making bundling an especially important tool here.
-We first see if the average estimated SE, relative to the true SE, is usually around 1 across all scenarios:
+For the cluster RCT simulations, we will first examine the relative bias of the estimated SEs.
+If relative SE bias is around 1, then the average estimated SE is about the same size as the true SE:
 
 ```{r}
 #| code-fold: true
@@ -598,26 +633,25 @@ We first see if the average estimated SE, relative to the true SE, is usually ar
 #| fig-width: 7
 #| fig-height: 3
 
-sres <- sres |>
-  mutate( inflate = ESE_hat / SE  ) 
+sres <- 
+  sres |>
+  mutate( inflation = ESE_hat / SE  ) 
 
-ggplot( sres,
-        aes( ICC, inflate, color = method,
-             group = interaction(ICC,method) ) ) +
-    facet_grid( . ~ J, labeller = label_both) +
-  geom_boxplot( position="dodge", outlier.size=0.5 ) +
-  geom_hline( yintercept=1 ) +
-  labs( color="n", y = "Inflation" ) +
+ggplot(sres) +
+  aes( ICC, inflation, 
+       color = method, fill = method, 
+       group = interaction(ICC,method) ) + 
+  facet_grid( . ~ J, labeller = label_both) +
+  geom_boxplot( position="dodge", alpha = 0.3, outlier.size=0.5 ) +
+  geom_hline( yintercept = 1 ) +
   scale_y_continuous( labels = scales::percent_format() ) 
 
 ```
+From this plot, we can see that the estimated SEs for each method are about right, on average, across all scenarios except at the very limited sample size of $J = 5$.
+At this small sample size, the SEs for linear regression and aggregation are too small.
+This is true for the multilevel modelign SEs as well, except that the SEs are clearly too high when the ICC is zero.
 
-We see that, for the most part, our estimated SEs are about right, on average, across all scenarios.
-When the ICC is 0 and J is small, the MLM SEs are clearly too high.
-We also see that when J is 5, the LR estimator tends to be a bit low.
-
-We next start exploring to dig into why our boxplots are wide.
-In particular, we want to see if other factors dictate when the SEs are biased.
+This plot illustrates a primary driver of variation in SE calibration, but it is also important to consider whether other simulation factors influence the bias of the SEs. 
 We first subset to the $J = 80$ scenarios to see if those box widths could just be due to the MCSEs.
 The `simhelpers` function `calc_relative_var()` method gives MCSEs for relative bias of an estimated _variance_ to the true _variance_.
 We thus square our estimated SEs to get variance estimates, and then use that function to see if the relative variance estimates are biased:
@@ -628,16 +662,22 @@ We thus square our estimated SEs to get variance estimates, and then use that fu
 #| fig-width: 7
 #| fig-height: 4
 
-se_res <- res |>
+se_res <- 
+  res |>
   group_by( n_bar, J, ATE, size_coef, ICC, alpha, method ) |>
-  summarize( calc_relative_var( estimates = ATE_hat,
-                                var_estimates = SE_hat^2,
-                                criteria = "relative bias" ) )
+  summarize( 
+    calc_relative_var( 
+      estimates = ATE_hat,
+      var_estimates = SE_hat^2,
+      criteria = "relative bias" 
+    ) 
+  )
   
 se_res |>
   filter( J == 80, n_bar == 80 ) |>
-  ggplot( aes( ICC, rel_bias_var, color = method ) ) +
-  facet_grid( size_coef ~ alpha  ) + 
+  ggplot( ) +
+  aes( ICC, rel_bias_var, color = method, fill = method) + 
+  facet_grid( size_coef ~ alpha, labeller = "label_both" ) + 
   geom_hline( yintercept = 1 ) +
   geom_point( position = position_dodge( width=0.05) ) +
   geom_line( position = position_dodge( width=0.05) ) +
@@ -647,9 +687,10 @@ se_res |>
                  width = 0 )
 ```
 
-In looking at this plot, we see no real evidence of miscalibration: our confidence intervals are generally covering 1, meaning our average estimated variance is about the same as the true variance.
-This makes us think the boxes for $J=80$ in the prior plot are wide due to MCSE rather than other simulation factors driving some slight miscalibration.
-We might then assume this applies to the $J = 20$ case as well.
+In looking at this plot, we do not see any clear patterns miscalibration.
+The Monte Carlo confidence intervals generally cover 1, meaning that the average estimated variance is about the same as the true variance, and this is true for all three estimators.
+Thus, the width of the boxplots in the prior plot might due mostly to Monte Carlo error rather than other simulation factors that systematically influence the bias of the estimated SEs.
+In @sec-modeling-results we will examine modeling techniques that address this interpretation in a more principled way.
 
 ### Stability of estimated SEs
 
@@ -663,31 +704,28 @@ This is related to the coefficient of variation of `SE_hat`.
 #| fig-width: 7
 #| fig-height: 3
 
-sres <- mutate( sres,
-               SD_SE_hat_rat = SD_SE_hat / SE )
+sres <- 
+  sres |>
+  mutate( SD_SE_hat_rat = SD_SE_hat / SE )
 
-ggplot( sres,
-        aes( ICC, SD_SE_hat_rat, color = method,
-             group = interaction(ICC,method) ) ) +
-    facet_grid( . ~ J, labeller = label_both) +
-  geom_boxplot( position="dodge" ) +
-  labs( color="n" ) +
+ggplot( sres ) +
+  aes(ICC, SD_SE_hat_rat, 
+      color = method, fill = method, 
+      group = interaction(ICC,method) ) + 
+  facet_grid( . ~ J, labeller = label_both) +
+  geom_boxplot( position="dodge", alpha = 0.3 ) +
   scale_y_continuous( labels = scales::percent_format() ) +
   scale_x_continuous( breaks = unique( sres$ICC ) )
 ```
 
-Overall, we have a lot of variation in the estimated SEs, relative to the actual uncertainty.
-We also see that MLM has more reliably estimated SEs than other methods when ICC is small.
-Aggregation has relatively more trouble estimating uncertainty when J is small.
-Finally, LR's SEs are slightly more unstable, relative to the other methods, when $J$ is larger.
+This plot demonstrates that there is substantial uncertainty in the estimated SEs, relative to the actual uncertainty of the point estimator.
+The plot also shows that multilevel modeling has more reliably estimated SEs than other methods when ICC is small.
+When $J$ is small, the SEs of aggregation are relatively more unstable than the SEs of the other methods.
+Finally, at larger sample sizes, linear regression's SEs are slightly less stable relative to the other methods.
 
-Assessing the stability of standard errors is usually very in the weeds of a performance evaluation.
-It is a tricky measure: if the true SE is high for a method, then the relative instability will be lower, even if the absolute instability is the same.
-Thinking through what might be driving what can be difficult, and is often not central to the main purpose of an evaluation.
-People often look at confidence interval coverage and confidence interval width, instead, to assess the quality of estimated SEs.
-
-We can instead try using the degree of freedom calculations we saw in @sec-performance-stability.
-We plug in $\widehat{df} = \frac{2 \bar{V}^2}{S_V^2}$ for each scenario and plot:
+An alternative to looking at the coefficient of variation of the SEs is to use the degree of freedom of the variance estimator, as described in @sec-performance-stability.
+The degrees of freedom is an appealing performance measure because its magnitude is closely related to sample size.
+We plug in $\widehat{df} = \frac{2 \bar{V}^2}{S_V^2}$ for each scenario and use a plot layout otherwise identical to the previous one:
 
 ```{r}
 #| code-fold: true
@@ -695,23 +733,25 @@ We plug in $\widehat{df} = \frac{2 \bar{V}^2}{S_V^2}$ for each scenario and plot
 #| fig-width: 7
 #| fig-height: 3
 
-sres <- mutate( sres,
-               df_hat = 2 * ( ESE_hat^4 ) / ( SD_SE_hat^4 ) )
-ggplot( sres, 
-        aes( ICC, df_hat, color = method,
-             group = interaction(ICC,method) ) ) +
+ggplot( sres ) +
+  aes( ICC, df, 
+       color = method, fill = method,
+       group = interaction(ICC,method) ) + 
     facet_grid( . ~ J, labeller = label_both) +
-  geom_boxplot( position="dodge" ) +
-  labs( color="n" ) +
+  geom_boxplot( position="dodge", alpha = 0.3 ) +
   scale_y_log10( breaks = c( 2.5, 5, 10, 20, 40, 80, 160 ),
                  labels = c( 2.5, 5, 10, 20, 40, 80, 160 )
                  ) +
   geom_hline( yintercept = c(5,20,80), lty=2, col="grey" ) +
   scale_x_continuous( breaks = unique( sres$ICC ) )
 ```
+The relationship to sample size is nearly exact: the estimate SEs for all three estimators have degrees of freedom that are very close to the number of clusters $J$ minus a small constant (the size of which is connected to the number of cluster-level predictors in the estimated models).
+The multilevel model generally has higher estimated degrees of freedom, especially when ICC is low, and linear regression has generally lower degrees of freedom than aggregation or multilevel modeling (except when ICC is zero).
+The findings from this plot are all aligned with the take-aways from the plot depicting coefficients of variation of the estimated SEs. 
 
-The multilevel model generally has higher estimated degrees of freedom, especially when ICC is low, and Linear Regression has generally lower degrees of freedom overall (except when ICC is zero).
-
+Admittedly, assessing the stability of standard errors is very deep in the weeds of performance evaluation.
+Thinking through what might be driving instability in estimated SEs can be difficult, and is often not central to the main purpose of an evaluation.
+Instead, it is more common to look at confidence interval coverage and confidence interval width, as perhaps more consequential measures of how well an estimation procedure assesses uncertainty.
 
 ## Assessing confidence intervals
 
@@ -770,7 +810,7 @@ Generally, coverage is good unless $J$ is low or ICC is 0.
 The MCSE-based confidence intervals\index{Monte Carlo standard error} on the coverage estimates indicate that, in some settings, the observed coverage is reliably different from the nominal 95%, suggesting issues with estimator bias, standard error estimation, or both.
 We might then want to see if these results are general across the other simulation scenarios (see exercises).
 
-For confidence interval width, we can calculate the average width relative to the width of LR across all scenarios:
+For confidence interval width, we can calculate the average width relative to the width of linear regression across all scenarios:
 
 ```{r}
 #| code-fold: true
@@ -800,7 +840,7 @@ ggplot( c_agg, aes( ICC, width_rel, color = method, group=method ) ) +
 ```
 
 Confidence interval width serves as a proxy for precision. Narrow intervals suggest more precise estimates. 
-We see MLM has wider intervals, relative to LR, when ICC is low.  When there is site variation, both Agg and MLM have shorter intervals.
+We see multilevel modeling has wider intervals, relative to linear regression, when ICC is low.  When there is site variation, both aggregation and multilevel modeling have shorter intervals.
 This plot essentially echos our standard error findings, as expected.
 There are mild differences due to differences in how the degrees of freedom are calculated, however.
 
@@ -840,7 +880,7 @@ agg %>%
   ) %>%
   pivot_wider( names_from = measure, values_from = rate )
 ```
-The warning rate seems ignorably low, but we investigate messages for the MLM:
+The warning rate seems ignorably low, but we investigate messages for the multilevel modeling:
 
 ```{r}
 #| code-fold: true
