@@ -19,7 +19,7 @@ source("case_study_code/r_and_z.R")
 source("case_study_code/gen_cluster_RCT.R")
 
 ClusterRCT_runs <- 
-  readRDS("results/cluster_RCT_simulation.rds") %>%
+  readRDS("results/cluster_RCT_simulation.rds") |>
   mutate(
     runID = rep(1:1000, each = 3),
     method_L = case_match(method, 
@@ -40,8 +40,8 @@ These observations are initial impressions of how well each estimator performs--
 In this chapter, we look at how to more precisely quantify and compare specific aspects of estimator performance.
 
 ```{r, include=FALSE}
-ClusterRCT_runs %>%
-  group_by( method_L ) %>%
+ClusterRCT_runs |>
+  group_by( method_L ) |>
   summarize( ATE_hat = mean(ATE_hat),
              R = n() )
 ```
@@ -56,7 +56,7 @@ ClusterRCT_runs %>%
 #| message: false
 
 cluster_RCT_mean <- 
-  ClusterRCT_runs %>%
+  ClusterRCT_runs |>
   summarize(ATE_hat = mean(ATE_hat), .by = method_L)
 
 ggplot(ClusterRCT_runs) + 
@@ -230,22 +230,22 @@ We first calculate the measures all at once, with results on Table @tbl-cluster-
 ATE <- 0.30
 
 point_estimator_performance <-
-  ClusterRCT_runs %>% 
-  group_by(method) %>%
+  ClusterRCT_runs |> 
+  group_by(method) |>
   summarise(
     mean_ATE_hat = mean(ATE_hat),
     bias = mean(ATE_hat) - ATE,
     SE = sd(ATE_hat),
     RMSE = sqrt(mean((ATE_hat - ATE)^2))
-  ) %>%
+  ) |>
   mutate(
     per_SE = SE / SE[method == "LR"],
     per_RMSE = RMSE / RMSE[method == "LR"]
   )
 
 LR_bias <- 
-  point_estimator_performance %>%
-  filter(method == "LR") %>%
+  point_estimator_performance |>
+  filter(method == "LR") |>
   pull(bias)
 ```
 
@@ -254,7 +254,7 @@ LR_bias <-
 #| tbl-cap: "Bias, standard error, and RMSE across methods in the clustered randomized trial simulations."
 #| echo: false
 
-point_estimator_performance %>%
+point_estimator_performance |>
   knitr::kable(digits = 3)
 
 ```
@@ -385,15 +385,41 @@ The `robustbase` package [@robustbase] provides R functions for calculating many
 
 ## Measures for variance estimators {#sec-measures-for-variance-estimators}
 
-Statistics is concerned not only with how to estimate quantities of interest, but also with understanding _how well_ we have estimated them---that is, with understanding how well we have quantified the uncertainty, using a quantity like a standard error.
-Monte Carlo simulation studies can help us evaluate both these concerns.
-The prior section focused on assessing how well our point estimators work.
-In this section we focus on assessing how well our uncertainty assessments work, looking in particular on estimation of the standard error.
+Statistics is concerned not only with how to estimate quantities of interest, but also with understanding _how well_ we have estimated them.
+For example, we take an estimated standard error as an estimate of how much our point estimate would vary from sample to sample (i.e., we take it as an estimate of the true standard error).
+We can also think of it as a measure of how close our estimate would generally be to the truth (assuming no large bias).
+When we make confidence intervals, or conduct hypothesis tests, we are relying on the uncertainty estimate being of good quality.
 
-A first order question is whether our estimated standard errors are __calibrated__, meaning whether they are the right size, on average.
-For this question we will examine the bias of the squared estimated standard error.
+In the prior section, we focused on evaluating the performance of the first part, the point estimate.
+We now focus on evaluating the performance of the uncertainty estimate, focusing in particular on estimated standard errors.
+
+<!-----
+Monte Carlo When evaluating an estimation procedure, then, we want to know not only whether our point estimate is any good, but also whether our uncertainty estimate is good as well.
+
+Monte Carlo simulation studies can help us evaluate both these concerns.
+The prior section focused on assessing how well our point estimators work
+
+that is, with understanding how well we have quantified the uncertainty, using a quantity like a standard error.
+Assessing uncertainty estimation is the focus of this section, with looking in particular on estimation of the standard error.
+-->
+
+What makes for a good uncertainty estimate?
+A first order question is whether a standard error estimator is __calibrated__, meaning whether it gives estimates that are the right size, on average.
+We do not want our estimate of uncertainty to systematically be too small: that would generally cause us to think we are doing better than we are.
+We also do not want it to be too large; that would be overly pessimistic, and would generally be a loss of opportunity.
+To assess calibration we compare the average squared estimated standard error to the true squared standard error.
+In other words, we assess the bias of $\widehat{SE}^2$ as an estimate of $SE^2$.
+\index{Standard Errors!calibration}\index{Standard Errors!stability}
+
 A second order question is whether our estimated standard errors are __stable__, meaning that they do not vary too much from one dataset to another.
-For this question we evaluate estimated standard errors in terms of effective degrees of freedom or the standard error (or RMSE) of the standard error.
+When analyzing actual data, we only get our single estimate of uncertainty; if that estimate itself were known to be unreliable, even if it were right on average, it would be hard to know whether to trust the specific evaluation we had.
+To assess stability, we have two choices: we can evaluate the estimated standard errors either in terms of the effective degrees of freedom\index{effective degrees of freedom} or the standard error (or RMSE) of the standard error.
+
+Other options and framings are also possible.
+@sundberg2003conditional argues that good estimates of uncertainty should predict the error of the point estimate (this argument is used to motivate conditional standard error estimates as being superior to unconditional ones, as if we can observe something that tells us our particular point estimate is off, we would want a larger estimated standard error).
+To assess predictive accuracy, we could compare competing uncertainty estimates in terms of which has the lower RMSE when taken as a prediction of the error (i.e., look at the average size of $(|e| - \widehat{SE})^2$, with $e = T - \theta$).
+We could also evaluate whether estimated standard error $\widehat{SE}$ and actual error $|e|$ were correlated across trials.
+
 
 
 ### Calibration
@@ -528,9 +554,9 @@ See Table @tbl-cluster-se-performance for the output of the following calculatio
 
 ```{r calculate-cluster-RCT-performance}
 SE_performance <- 
-  ClusterRCT_runs %>%  
-  mutate( V = SE_hat^2 ) %>%
-  group_by( method ) %>%
+  ClusterRCT_runs |>  
+  mutate( V = SE_hat^2 ) |>
+  group_by( method ) |>
   summarise( 
     SE_sq = var( ATE_hat ),
     V_bar = mean( V ),
@@ -545,7 +571,7 @@ SE_performance <-
 #| label: tbl-cluster-se-performance
 #| echo: false
 
-SE_performance %>%
+SE_performance |>
   knitr::kable( digits = c(0,3,3,2,3,2,1),
                 caption = "Performance of the variance estimators for cluster RCT simulation" )
 ```
@@ -615,7 +641,7 @@ To do this, we first have to calculate the confidence intervals because we did n
 We compute a normal critical value for a $\beta = 0.95$ confidence level using `qnorm(0.975)`, then compute the lower and upper end-points using the point estimators and estimated standard errors:
 ```{r}
 runs_CIs <- 
-  ClusterRCT_runs %>% 
+  ClusterRCT_runs |> 
   mutate( 
     A = ATE_hat - qnorm(0.975) * SE_hat,
     B = ATE_hat + qnorm(0.975) * SE_hat
@@ -623,8 +649,8 @@ runs_CIs <-
 ```
 Now we can estimate the coverage rate and expected width of these confidence intervals:
 ```{r}
-runs_CIs %>%
-  group_by( method ) %>%
+runs_CIs |>
+  group_by( method ) |>
   summarise( 
     coverage = mean( A <= ATE & ATE <= B ),
     width = mean( B - A )
@@ -734,8 +760,8 @@ Thus, the rejection rates for this scenario correspond to estimates of power.
 We compute the rejection rate for tests with an $\alpha$ level of $.05$:
 
 ```{r demo_calc_power}
-ClusterRCT_runs %>% 
-  group_by( method ) %>%
+ClusterRCT_runs |> 
+  group_by( method ) |>
   summarise( power = mean( p_value <= 0.05 ) )
 ```
 
@@ -780,12 +806,12 @@ We also estimate the bias of the point estimator, since bias can affect the vali
 Results are as follows:
 
 ```{r demo-calc-validity, echo=FALSE}
-runs_val %>% 
-  group_by( method ) %>%
+runs_val |> 
+  group_by( method ) |>
   summarise( 
     bias = mean(ATE_hat) - 0,       # true ATE is zero
     power = mean( p_value <= 0.05 ) 
-  ) %>%
+  ) |>
   knitr::kable( digits = 3 )
 ```
 
@@ -959,13 +985,13 @@ If we recalculate performance measures for all of our estimators with respect to
 
 ```{r}
 performance_person_ATE <-
-  ClusterRCT_runs %>% 
-  group_by( method ) %>%
+  ClusterRCT_runs |> 
+  group_by( method ) |>
   summarise( 
     bias = mean( ATE_hat ) - ATE_person,
     SE = sd( ATE_hat ),
     RMSE = sqrt( mean( (ATE_hat - ATE_person)^2 ) )
-  ) %>%
+  ) |>
   mutate( per_RMSE = RMSE / RMSE[method=="LR"] )
 
 performance_person_ATE
@@ -973,9 +999,9 @@ performance_person_ATE
 
 ```{r, echo = FALSE}
 RMSE_ratio <- 
-  performance_person_ATE %>% 
-  filter(method != "LR") %>%
-  summarize(per_RMSE = mean(per_RMSE)) %>%
+  performance_person_ATE |> 
+  filter(method != "LR") |>
+  summarize(per_RMSE = mean(per_RMSE)) |>
   pull(per_RMSE)
 ```
 
@@ -1025,6 +1051,85 @@ An estimand not represented by any single input parameter is more difficult to w
 That said, it might be a more important estimand than one represented directly with an input parameter.
 As the above shows, it is quite feasible to examine such estimands with a bit of forethought and careful programming.
 The key is to be clear about what you are trying to estimate because the performance of an estimator depends on the estimand against which it is compared.
+
+
+
+
+
+
+
+## Warning and errors {#sec-warnings-and-errors}
+\index{errors and warnings}
+
+Sometimes, depending on the data being analyzed, our analytic strategy might give some sort of warning (or fail altogether).
+In @sec-error-handling we saw how to trap such warnings or errors.
+In particular, in @sec-capturing-errors-and-warnings we illustrated error trapping on the multilevel model for the cluster RCT experiment by revising our `analysis_MLM()` method to an `analysis_MLM_safe()` method, which gave output from the MLM method that looked like this:
+
+```{r, include=FALSE}
+source( "case_study_code/clustered_data_simulation.R" )
+```
+
+```{r}
+set.seed(101042)  # (I picked this to show an issue.)
+dat <- gen_cluster_RCT( J = 50, n_bar = 100, sigma2_u = 0 )
+analysis_MLM_safe( dat )
+```
+
+For this dataset, a convergence issue gave rise to the indicated message.
+
+
+@
+most notably to always quantify and report missingness, even if none was observed, to align missingness handling with study goals,
+
+
+
+We should not ignore these concerns and, in the case of an error, we could not, as there will be no estimate to evaluate for that iteration!
+We can, however, view the presence of these messages, warnings, and errors as outcomes in their own right, and then, once the full simulation is run, examine their patterns of appearance to see if they are a serious or minor problem [@pawel2025].
+We do this by calculating their rates as performance measures in their own rights.
+Especially if we plan on possibly dropping some trials, it is important to see how often our estimators are acting peculiarly.
+
+For multilevel modeling, ICC can be an important driver of when convergence issues might occur, so we can explore how often we get a convergence message for a given ICC level by calculating percent change of a message, warning, or error for a given ICC level.
+Here we try an ICC of 0:
+
+```{r examine_convergence_rates, cache=TRUE}
+zeroICC <- run_CRT_sim( 100,
+                        J = 20, n_bar = 100, ICC = 0,
+                        seed = 10393 )
+
+zeroICC %>%
+  group_by( method ) %>%
+  summarise( message = 100*mean( message ),
+             warning = 100*mean( warning ),
+             error = 100*mean( error ) )
+```
+
+When the ICC is 0 we get a lot of convergence issues for MLM (nearly half of our runs have a message).
+We can then try a larger ICC:
+```{r examine_convergence_rates2, cache=TRUE}
+ICC_05 <- run_CRT_sim( 100,
+                       J = 20, n_bar = 100, ICC = 0.05,
+                       seed = 10393 )
+
+ICC_05 %>%
+  group_by( method ) %>%
+  summarise( message = 100*mean( message ),
+             warning = 100*mean( warning ),
+             error = 100*mean( error ) )
+```
+
+Apparently, as soon as we pull away from ICC=0, our message rate drops off considerably.
+Thankfully, in neither case did we see any actual errors or warnings, suggesting those are quite rare.
+
+At this point we have to decide whether to drop the problematic runs or keep them.
+Ideally, failure would not be too common, meaning we could drop or keep the problematic iterations without really impacting our overall results.
+
+In our case, for example, it should not matter much, except possibly when ICC = 0, and we know the convergence issues are driven by trying to estimate a 0 variance, and thus is in some sense expected.
+Furthermore, we know people using these methods would likely ignore these messages, and thus we are faithfully capturing how these methods would be used in practice.
+We might eventually, however, want to do a separate analysis of the ICC = 0 context under different scenarios (such as sample sizes or other conditions) to see if the MLM approach is actually falling apart, or if it is just throwing warnings.
+
+Importantly, if the decision is to drop iterations with some sort of warning, then the entire simulation iteration, including the other estimators, should be dropped even if the other estimators worked fine!
+If there is something particularly unusual about the dataset that caused the concern, then dropping for one estimator and keeping for the others would be unfair: in the final performance measures the estimators that did not give a warning could be being held to a higher standard, making the comparisons between estimators biased.
+Consider, for example, if the dropped datasets were fundamentally harder to evaluate.
 
 
 
