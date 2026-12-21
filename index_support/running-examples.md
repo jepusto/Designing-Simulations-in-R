@@ -12,7 +12,7 @@ single "example" parent heading in the printed index).
 |---|---|---|
 | Initial t-test simulation | `example!t-test simulation` | 3, 4 |
 | Heteroskedastic ANOVA / Welch t-test (Brown & Forsythe 1974) | `example!heteroskedastic ANOVA (Welch)` | 5, 10, 12, exercises throughout |
-| Cluster-randomized trial | `example!cluster-randomized trial` | 6, 8, 9, 10, 12, 14, 15, 17 |
+| Cluster-randomized trial | `example!cluster randomized trial` | 6, 8, 9, 10, 12, 14, 15, 17 |
 | Bivariate Poisson / Pearson correlation CI | `example!bivariate Poisson` | 6, 8, 9, 10, 11, 12 |
 
 ---
@@ -36,7 +36,6 @@ single "example" parent heading in the printed index).
 | Example | `\index{}` key | Chapter |
 |---|---|---|
 | Calibrated simulation using copulas | `example!calibrated simulation (copula)` | 16 |
-| Parametric bootstrap (air conditioner data) | `example!parametric bootstrap (air conditioner)` | 20 |
 | Power analysis for multilevel data | `example!power analysis (multilevel)` | 18 |
 | Potential outcomes / matching imputation | `example!potential outcomes (matching)` | 19 |
 
@@ -44,12 +43,12 @@ single "example" parent heading in the printed index).
 
 ## Notes on Indexing
 
-- Add `\index{example!cluster-randomized trial}` etc. at the *start* of each
+- Add `\index{example!cluster randomized trial}` etc. at the *start* of each
   section or paragraph where a given example is substantively developed —
   not just mentioned in passing.
 - For the primary running examples, consider using `|textbf` on the page where
   the example is first fully introduced:
-  `\index{example!cluster-randomized trial|textbf}`
+  `\index{example!cluster randomized trial|textbf}`
 - The `add_index_terms.R` script is not well-suited for these entries because
   the example names don't appear as consistent verbatim phrases in the prose.
   These are best added manually, section by section.

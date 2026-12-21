@@ -1,5 +1,7 @@
 # Index Planning Document: *Designing Monte Carlo Simulations in R*
 
+> **ARCHIVAL NOTE:** The chapter outline below (Section 1) predates the Quarto port and is stale — it references old `.Rmd` filenames and chapter numbers (e.g. `105-file-management.Rmd`, `130-debugging_and_testing.Rmd`, `077-case-study-comparing-estimators.Rmd`, `160-parametric-bootstrap.Rmd`) that no longer match `_quarto.yml`. Kept for historical reference only — do not use it to find current chapter structure or indexing status. For the live indexing conventions and running-example status, see `running-examples.md` and `index-terms-list.md` in this same folder. Sections 2 and 3 below (indexing mechanism options, LaTeX `\index{}` approach) remain conceptually accurate, since `imakeidx`/`\makeindex`/`\index{}` is the approach actually adopted.
+
 ## 1. Book Structure Overview
 
 ### Part I: An Introductory Look
