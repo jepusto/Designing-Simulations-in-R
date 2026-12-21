@@ -1,6 +1,6 @@
 
 # An initial simulation {#sec-t-test-simulation}
-\index{example!t-test simulation}
+\index{example!t-test simulation|textbf}
 
 ```{r}
 #| file: "code/global-setup.R"
@@ -83,6 +83,7 @@ In general, simulating from a simple model where we expect things to work, and t
 
 
 ## Simulating a single scenario
+\index{simulation!single scenario|textbf}
 
 We can estimate the coverage of the confidence interval by repeating the above data-generating and data-analysis processes many, many times. Base R's `replicate()` function is a handy way to repeatedly call a line of code. Its first input argument is `n`, the number of times to repeat the calculation, followed by `expr`, which is one or more lines of code to be called. We can use `replicate` to repeat our simulation process 10,000 times in a row, each time generating a new sample of 14 observations from a normal distribution with mean of 4 and a standard deviation of 2. For each replication, we store the result of using `findInterval()` to check whether the confidence interval includes the population mean of 4.
 
@@ -107,16 +108,33 @@ mean( rps == 1 )
 
 We got about 95% coverage, which is good news. In `r table(rps)[[1]]` out of the 10,000 replications, the interval was too high (so the population mean was below the interval) and in `r table(rps)[[3]]` out of the 10,000 replications, the interval was too low (so the population mean was above the interval).
 
-It is important to recognize that this set of simulations results, and our coverage rate of `r 100 * mean( rps == 1 )`%, itself has some uncertainty in it. Because we only repeated the simulation 10,000 times, what we really have is a *sample* of 10,000 independent replications, out of an infinite number of possible simulation runs. Our coverage of `r round(100*mean(rps==1),digits=1)`% is an *estimate* of what the true coverage would be, if we ran more and more replications. The source of uncertainty of our estimate is called *Monte Carlo simulation error (MCSE*\index{Monte Carlo standard error}). We can actually assess the Monte Carlo simulation error in our simulation results using standard statistical procedures for independent and identically distributed data.
+It is important to recognize that this set of simulations results, and our coverage rate of `r 100 * mean( rps == 1 )`%, itself has some uncertainty in it.
+Because we only repeated the simulation 10,000 times, what we really have is a *sample* of 10,000 independent replications, out of an infinite number of possible simulation runs. Our coverage of `r round(100*mean(rps==1),digits=1)`% is an *estimate* of what the true coverage would be, if we ran more and more replications.
+The source of uncertainty of our estimate is called *Monte Carlo simulation error (MCSE*\index{Monte Carlo standard error}).
+Because our simulation generates independent and identically distributed data, it is usually fairly straightforward to assess this uncertainty.
+For example, in our case we can use the classic formula for the standard error of a proportion of $\widehat{SE}(\widehat{p}) = \sqrt{ \widehat{p}(1-\widehat{p}) / R }$, and then make a normal approximation confidence interval for the true proportion, getting:
+```{r}
+covered <- as.numeric( rps == 1 )
+p_hat <- mean(covered)
+se <- sqrt(p_hat * (1 - p_hat) / length(covered))
+se
+p_hat + c( -2, 2 ) * se
+```
 <!-- JEP: Do we need this example? Megha noted that prop.test does not actually provide a standard error and suggested maybe it's too early to get into the weeds of MCSE. -->
-Here we use a proportion test to check whether the estimated coverage rate is consistent with a true coverage rate of 95%:
+<!-- LWM: I like having it start early.  I rewrote to calculate the MCSE and make a CI based on that. -->
+<!--Here we use a proportion test to check whether the estimated coverage rate is consistent with a true coverage rate of 95%:
 
 ```{r}
 covered <- as.numeric( rps == 1 )
 prop.test( sum(covered), length(covered), p = 0.95 )
 ```
+-->
 
-The test indicates that our estimate is consistent with the possibility that the true coverage rate is 95%, just as it should be. Things working out should hardly be surprising. Mathematical theory tells us that the $t$-test is exact for normally distributed population variables, and we generated data from a normal distribution. In other words, all we have found so far is that the confidence intervals follow theory when the assumptions of the method are met.
+Our confidence interval indicates that the true coverage rate could well be 95% (it is in the interval), just as it should be.
+Things working out should hardly be surprising.
+Mathematical theory tells us that the $t$-test is exact for normally distributed population variables, and we generated data from a normal distribution.
+In other words, all we have found so far is that the confidence intervals follow theory when the assumptions of the method are met.
+
 
 ## A non-normal population distribution
 

@@ -47,6 +47,7 @@ To allow for this, @sec-error-handling demonstrates several methods for handling
 
 
 ## Writing estimation functions {#sec-estimation-functions}
+\index{estimation function|textbf}
 
 In the abstract, a function that implements an estimation procedure should have the following form:
 ```{r}
@@ -120,15 +121,13 @@ We will consider three different procedures for estimating an overall average ef
 
 All three of these methods are widely used and have some theoretical guarantees supporting their use, although none of them directly address the possibility of heterogeneous effects that are correlated with school size.
 Education researchers tend to be more comfortable using multi-level regression models, whereas economists tend to use OLS with clustered standard errors.
+See @miratrix2026applied for a full comparison of methods for cluster randomized trials.
 
-<!-- JEP: Do we want to add any citations for further reading about these strategies? Any further comments about these methods? -->
-<!-- LWM: We can cite my working draft of the cluster rct paper when I post it? -->
 
 We next develop estimation functions for each of these procedures, focusing on a simple model that does not include any covariates besides the treatment indicator.
 Each function needs to produce a point estimate, standard error, and $p$-value for the average treatment effect.
 To write estimation functions, it is useful to work with an example dataset that has the same structure as the data that will be simulated. To that end, we generate a sample dataset using [a revised version of `gen_cluster_RCT()`](/case_study_code/gen_cluster_RCT.R), which corrects the bug discussed in @exr-cluster-RCT-checks:
-<!-- LWM: Do we put the solution to the exercise here?  Or leave it out? -->
-<!-- JEP: I guess leave it out? -->
+
 ```{r}
 dat <- gen_cluster_RCT( 
   J=16, n_bar = 30, alpha = 0.8, p = 0.5, 
@@ -155,7 +154,7 @@ analysis_MLM_contingent_code <- cluster_RCT_fun[which(str_detect(cluster_RCT_fun
 ```
 
 For the multi-level modeling strategy, there are several different existing packages that we could use.
-We will implement an estimator using the popular `lme4` package, via the `lmerTest` function which calculates a $p$-value for the average effect.
+We will implement an estimator using the popular `lme4` package,\index{package!lme4} via the `lmerTest` function which calculates a $p$-value for the average effect.
 Here is a basic implementation:
 ```{r, code = analysis_MLM_code}
 ```
@@ -170,7 +169,7 @@ Referencing functions with their package prefix is also preferable to loading pa
 Here is a function implementing OLS regression with cluster-robust standard errors:
 ```{r, code = analysis_OLS_code}
 ```
-To get cluster-robust standard errors, we use the `lm_robust()` function from the `estimatr()` package, again calling only the relevant function using the package prefix rather than loading the whole package.
+To get cluster-robust standard errors, we use the `lm_robust()` function from the `estimatr()` package,\index{package!estimatr} again calling only the relevant function using the package prefix rather than loading the whole package.
 A novel aspect of this estimation function is that it includes an additional input argument, `se_type`, which allows us to control the type of standard error calculated by `lm_robust()`.
 Adding this option would let us use the same function to compute (and compare) different types of clustered standard errors for the average treatment effect estimate.
 We set a default option of `"CR2"`, just like the default of `lm_robust()`.
@@ -448,12 +447,13 @@ rs <- replicate(20, my_possible_function( 7 ))
 rs
 ```
 
-`possibly()` is an example of a _functional_ (or an _abverb_ or "wrapper function"), which takes a function and returns a new function that does something slightly different.
-The new function has the exact same parameters as the function we put into it.
+`possibly()` is an example of a _factory_ or _function operator_, which is a special kind of _functional_ (or an _abverb_ or "wrapper function") that takes a function and returns a new function that does something slightly different.
+(A _functional_ is a function that takes, as an argument, another function, a _function operator_ is a factory that modifies a passed function, e.g., by _wrapping_ it.)\index{function operator}\index{functional}
+In `possibly()`'s case, the new function has the exact same parameters as the function we put into it.
 The difference is the new version of the function will, if an error happens, return the value specified by the `otherwise` argument (here, `NA`), rather than stopping execution with an error.
 It does not silence the warnings, however.
 
-To handle warnings, the `quietly()` functional leads to results that are bundled together with any console output, warnings, and messages, rather than printing anything to the console:
+To handle warnings, the `quietly()` factory leads to results that are bundled together with any console output, warnings, and messages, rather than printing anything to the console:
 ```{r}
 my_quiet_function <- quietly( my_complex_function )
 
@@ -708,15 +708,29 @@ Once written, applying the function will produce a tidy table of results that we
 
 ## Concluding thoughts
 
-<!-- JEP: Need to expand this further. -->
-<!-- MJ: But what you include in sim study should be very connected to what you are trying to answer in the sim study. It would be good to go over a bit what kind of estimation methods to select to do a good sim, what do you use for benchmark, what is okay to omit. -->
-The estimation procedures are not really in the domain of the simulation design.
+While estimation procedures are usually the focus of a simulation study, they are not really in the domain of the simulation design.
 These are the methods that we are trying to evaluate, and should come out of the core research and development that is motivating the simulation in the first place.
 
-That said, there are three core elements to how to handle these procedures in the context of a simulation.
-First, wrap your estimation procedures in functions with canonical parameters, so they can easily be used without having to think too much about what is going on inside them.
-Second, do spend some time making sure they are implemented correctly, so you end up evaluating what you think you are!
+Along with the core estimation procedures under study, it is good practice to also include some reference, or benchmark, procedures.
+These can be baseline (naive) procedures such as simple means.
+You might also include other natural comparison methods, if any are common in the literature, as further baselines.
+Finally, in some cases you might include "oracle" methods that have the ability to cheat by seeing extra information, such as latent values.
+For these cases you would have to ensure your data had those values as extra columns.
+The goal for these extra methods is so you can get a sense of what you are trying to beat, and also get a sense of what is possible.
+
+Generally follow three principles when coding up your estimation procedure to make it easy to use in a simulation.
+First, wrap your estimation procedures in easy to use functions, so they can easily be used without having to think too much about what is going on inside them.
+Ideally, write them in such a way that you could analyze real data with them.
+If you have real data, try it out: doing so helps ensure your procedure is authentic and not taking advantage of information that would normally not be available.
+
+Second, do spend some time making sure they are implemented correctly, so your simulation ends up evaluating what you intend!
+One way, of course, is to run a simple simulation of a very straightforward scenario where you know your procedure should work.
+Another way is to try it on actual data, to make sure it gives answers that seem reasonable, given the context.
+
 Finally, use error trapping to ensure your procedures, if they go awry, do not destroy your entire simulation pipeline.
+If your estimation procedure crashes, then your entire simulation will stop, unless these traps are in place.
+Beyond catching errors, put in "assert" statements so you immediately catch if you end up calling your procedure with wrong or nonsensical arguments.
+
 
 
 
