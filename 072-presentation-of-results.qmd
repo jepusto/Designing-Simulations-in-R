@@ -149,14 +149,22 @@ None of these trends were obvious from looking at the raw table results.
 ### Reporting on multiple performance measures {#sec-ITE-table-example}
 <!-- Example 1:  Relative performance of ITE estimators -->
 
-Tables do serve some purposes.
-In general, tables are more useful for displaying high-level summaries of findings, such as average performance across a range of simulated scenarios, rather than for reporting raw results.
-For example, in ongoing work, Miratrix has been studying the performance of a suite of estimators designed to estimate individual treatment effects (ITEs).
-To test which estimators perform better or worse than the others, we designed a series of scenarios where we varied the data-generating model by a variety of factors.
-For each scenario, we calculated the performance of each estimator relative to the median of all estimators considered.
-We can then ask, do some methods perform better than their peers on average across all scenarios considered?
+While not generally strong for reporting raw results, tables do serve some purposes.
+One key purpose is to show high-level summaries of findings, such as the average performance across a range of simulated scenarios for a range of performance measures all at once.
+This can be especially hard for figures if the performance measures are on different scales.
+Tables can also easily contain results for many different estimators, with one row per estimator.
 
-```{r tbl-ITE-performance, echo=FALSE}
+For example, @miratrix2025comparing studied the performance of a suite of estimators designed to estimate complier average treatment effects (CATEs).
+To test which estimators perform better or worse than the others, they evaluated all the methods across a broad range of scenarios with different kinds of treatment effect patterns.
+For each scenario, they calculated the performance of each estimator relative to the median of all estimators considered.
+This relative performance shows which methods _typically_ perform better than their peers across all scenarios considered.
+
+
+```{r}
+#| label: tbl-ite-performance
+#| tbl-cap: "Relative performance of ITE estimators across scenarios"
+#| tbl-pos: htbp
+#| echo: false
 df_rel = read_rds( here::here( "data/MLIV_sim_results.rds" ) )
 
 df_rel_sum <- df_rel |>
@@ -206,32 +214,35 @@ overall_performance_table$sd_R2[ overall_performance_table$model == "ATE"] = NA
 overall_performance_table <- overall_performance_table |>
   relocate( model, bias, se, rmse, sd_bias, sd_se, sd_rmse, R2, sd_R2 )
 
+n_sims = n_distinct(df_rel$set_id) * n_distinct(df_rel$queen)
+
 knitr::kable( 
   overall_performance_table, 
   digits = 2,
   caption = "Relative performance measures of methods for estimating individual treatment effects"
 )
 
-n_sims = n_distinct(df_rel$set_id) * n_distinct(df_rel$queen)
 ```
 
-<!-- JEP: Possible to clean up column names? For readers, the model names may not make any sense. -->
+To report these relative performances, @miratrix2025comparing produced a table similar to @tbl-ite-performance, with each row being a different estimator and the columns corresponding to different performance measures (see the paper for a description of what these different methods are; the paper also has more methods not listed here).
 
-@tbl-ITE-performance gives an answer to this question for a subset of the models considered: we evaluate each method along four metrics: relative bias, relative se, relative rmse, and $R^2$.
-To easily see which methods are good and which less so, we averaged the performance measures across all scenarios and order the methods from highest average relative RMSE to lowest.
-Each cell of the table summarizes across `r n_sims` scenarios.
+Each method is evaluated along four metrics: relative bias, relative se, relative rmse, and $R^2$.
+To easily see which methods are good and which less so, the authors averaged the performance measures across all scenarios and order the methods from highest average relative RMSE to lowest.
+In our replication, we do the same, with each cell of the table summarizing `r n_sims` scenarios.
+
 The first several columns show relative performance.
 To calculate these values, for each method $m$, performance metric $Q$, and scenario $s$, we calculated $ P_{ms} = 100Q_{ms} / median( Q_{ms} ) - 100$, and then averaged the $P_{ms}$ across the scenarios to get $\bar{P}_m$.
-Each method also has an $R^2_{ms}$ value for each scenario; we simply take the average of these across all scenarios for the penultimate column.
-The standard deviation columns show the variation in performance across the full set of scenarios, providing some indication of how much the relative performance of a method changes from scenario to scenario.
+Each method also has an $R^2_{ms}$ value for each scenario, measuring how predictive the estimated unit-specific treatment effects are for the actual ones; we simply take the average of these across all scenarios for the penultimate column.
+The `sd_` columns are standard deviations of the performances across the full set of scenarios, providing some indication of how much the (relative) performance of a method changes from scenario to scenario.
 Representing this variation more explicitly might be better done with a visualization, as we explore shortly.
 
 Overall, the table provides a nice, high-level summary of the results. 
-It reports no less than four performance measures, one of which (the $R^2$) is on a different scale than the others; this is hard to do in a single visualiztion.
+It reports no less than four performance measures, one of which (the $R^2$) is on a different scale than the others; this is hard to do in a single visualization.
 Despite these strengths, we still do not feel that the tables makes the results particularly visceral.
 A visualization can make trends jump out much more clearly.
 
-### Plots can show quickly what tables show slowly
+
+### Plots show quickly what tables show slowly
 <!-- Example 2:  Missing data and causal inference -->
 
 For another example of why we prefer plots we take an example from @zhou2015coarsened, who examined the performance of a variety of methods for estimating causal effects in the presence of missing data.
