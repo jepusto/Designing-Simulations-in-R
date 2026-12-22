@@ -11,10 +11,24 @@
 #| label: local-setup
 #| include: false 
 
+options(knitr.kable.NA = '')
+
+### Data for the Pearson correlation example
+
+Pearson_sims <- 
+  readRDS("results/Pearson_Poisson_results.rds") |>
+  unnest(res) |>
+  mutate(lambda = mu2 / mu1)
+
+Pearson_design <- 
+  Pearson_sims |>
+  select(mu1, lambda, rho, N) |>
+  sapply(\(x) length(table(x)))
+
+### Code for the CRT running example
+
 library( broom )
 
-
-### Code for one of the running examples
 source( "code/create_analysis_tree.R" )
 source( "case_study_code/clustered_data_simulation.R" )
 
@@ -45,40 +59,229 @@ In a comprehensive simulation that varies the relevant factors over wide and rea
 Such a lofty ambition demands substantial evidence, which means we will have to deal with simulation designs that have _many_ moving pieces.
 
 Can models help to navigate the complexity of multifactor simulation results?
-Considering that statisticians and quantitative methodologists are supposed to be experts in statistical modeling and how frequently they use Monte Carlo simulations to understand statistical methods, you might find it ironic that Monte Carlo simulation results are not often analyzed with formal statistical models.^[heal-thyself]
+Considering that statisticians and quantitative methodologists are supposed to be experts in statistical modeling and how frequently they use Monte Carlo simulations to understand statistical methods, you might find it ironic that Monte Carlo simulation results are not often analyzed with formal statistical models.[^heal-thyself]
 <!-- JEP: Any citations to the above claim? -->
 As we discussed in @sec-presentation-of-results, the most common approaches to presenting simulation results are simple tables or graphs (sometimes _lots_ of graphs).
 Nonetheless, statistical models have a role to play as well.
 
-^[heal-thyself]: "_Statistician, analyze thyself!_" you might exclaim.
+[^heal-thyself]: "_Statistician, analyze thyself!_" you might exclaim.
 
-Building a statistical model of simulation results can potentially be a useful exercise for several reasons. 
+A model tying a performance measure (our outcome) to the factors of a simulation is called a "meta-model" [@chipman2022, @skrondal2000DesignAnalysisMonte].
+In @sec-presentation-of-results, we provided some initial illustrations of how statistical models (like regression or analysis of variance) can be helpful for summarizing overall patterns in simulation results.
+
+We see several reasons that it could be useful to build a statistical model of simulation results.
 First, a model can provide some scaffolding for __describing__ or figuring out the most important features in a complex experimental design.
-Simple tools such as analysis of variance provide a high-level overview of the major sources of variation in simulation results, which can be helpful for figuring out what sort of graphical representations of the results will be informative. 
+Simple tools such as analysis of variance provide a high-level overview of the major sources of variation in simulation results, which can be helpful for figuring out what sort of graphical representations of the results will be informative.
 Second, a model can be used to __simplify__ the analysis problem by eliminating the need to consider some design factors or reducing the extent of Monte Carlo error in simulation results.
 This might be simply a matter of aggregating results across a factor or factors that have less influence on performance, or it might entail a more sophisticated model such as a regression or machine learning model.
 Third, a good model can be used to __predict__ a method's performance under scenarios beyond those examined in the simulation, potentially providing more generalizable findings.
 
 In this chapter, we demonstrate several modeling techniques and tools for navigating the complexity of multifactor simulation results.
+We start by demonstrating how analysis of variance can be used to orient yourself to the major sources of variation in a simulation.
+We then consider several analysis methods that can be used to simplify simulation results to better understand trends, ranging from taking simple averages to applying a theoretically motivated model.
+Finally, we discuss methods for building more nuanced predictive models of simulation results.
 
-Aims of modeling:
-- Description / exploration, navigating complex designs
-- Simplification / noise reduction
-- Prediction / generalization
+## Analysis of Variance
 
-We begin by diving into some nuances behind aggregating across simulation scenarios, and then move into more classic modeling approaches.
-We first walk through some examples of how to do regression modeling to summarize trends across scenarios.
-This modeling is often called "meta-modeling"\index{meta models} as we are running a regression on aggregated data, using our performance measures as outcomes.
-We further note that the experimental literature often presents this approach in terms of ANOVA and ANCOVA; we use linear regression as we find it to be most transparent, although we also discuss variance decompositions using these models.
+As we discussed in @sec-designing-multifactor-simulations, simulations often follow a factorial design involving several distinct factors, each of which might be a categorical or quantitative variable.
+It might seem obvious, then, that classical tools for analyzing factorial experiments---especially factorial analysis of variance (ANOVA)---could be useful for analyzing simulation results.
+However, using it effectively involves shifting focus away from thinking of ANOVA as an _inferential_ procedure (for testing whether a factor explains variation in the outcome) toward using it as a _descriptive_ procedure, for understanding which factors create relatively more variation in a performance measures.
+As we will show, this type of descriptive analysis is helpful as a precursor or complement to visual presentations of simulation results.
 
-Sometimes finding what factor combinations are driving results can be tricky.
-We present one tool for this, regression trees, that can easily identify which interactions between factors are most important for explaining a set of results.
+### ANOVA Basics
+
+We will start with an example that has a fairly simple design, with just four factors.
+In @sec-simulating-across-multiple-factors we created a multifactor simulation design for understanding the performance of confidence intervals for Pearson's correlation coefficient under a bivariate Poisson distribution.
+This simulation has a four-factor design, with factors that vary the mean of the larger dimension (denoted $\mu_1$, with `{r} Pearson_design[["mu1"]]` levels), the ratio of the smaller mean to the larger mean ($\lambda$, `{r} Pearson_design[["lambda"]]` levels), the true correlation ($\rho$, `{r} Pearson_design[["rho"]]` levels), and the sample size ($N$, `{r} Pearson_design[["N"]]` levels).
+Here is a dataset containing simulation results for this design, including coverage levels and confidence interval widths:
+
+```{r}
+Pearson_sims <- 
+  readRDS("results/Pearson_Poisson_results.rds") |>
+  unnest(res) |>
+  mutate(lambda = mu2 / mu1)
+
+str(Pearson_sims)
+```
+To run an ANOVA on these data, we first need to convert the numeric variables into categorical factor variables. We can then apply R's `aov()` function:
+
+```{r}
+Pearson_sims_clean <- 
+  Pearson_sims |>
+  mutate(across(
+    c(mu1, lambda, rho, N), 
+    as.factor
+  ))
+
+coverage_ANOVA <- aov(
+  coverage ~ mu1 * lambda * rho * N, 
+  data = Pearson_sims_clean
+)
+
+# Compute eta-squared
+coverage_ANOVA <-
+  summary(coverage_ANOVA)[[1]] |>
+  mutate(`eta sq` = `Sum Sq` / sum(`Sum Sq`))
+```
+
+```{r}
+#| label: tbl-Pearson-Poisson-ANOVA
+#| echo: false
+#| tbl-cap: Analysis of variance of coverage rates of 95% confidence intervals for Pearson's correlation coefficients under a bivariate Poisson data-generating process
+
+coverage_ANOVA |> 
+  knitr::kable(
+    digits = c(0,5,5,3),
+    col.names = c("Term", "d.f.","Sum Sq.", "Mean Sq.", "$\\eta^2$"),
+    escape = FALSE
+  )
+```
+
+@tbl-Pearson-Poisson-ANOVA reports the full ANOVA table for this design, using the confidence interval coverage rates as the outcome.
+Each row of the table corresponds to a term---either a factor or combination of factors---and the table includes the degrees of freedom, sum of squares, mean square, and $\eta^2$ for each term. 
+The sums of squares can be interpreted as a _partitioning_ of the total variation in the outcome.
+The total sum of squares is the raw variance of the outcome times the number of cells in the design; in this case, the design has `{r} prod(Pearson_design)` distinct scenarios and the variance of the outcome is $`{r} round(var(Pearson_sims_clean$coverage) * 1e5, 2)` \times 10^{-5}$, so the total sum of squares is
+$`{r} round(sum(coverage_ANOVA[["Sum Sq"]]) * 1e3, 2)` \times 10^{-3}$.
+The final column of @tbl-Pearson-Poisson-ANOVA reports an $\eta^2$ or percentage of total variation explained by each term; this is calculated as the sum of squares divided by the total variation.
+
+In interpreting ANOVA results, we find it most useful to focus on the sum of squares or $\eta^2$ of each term.
+Looking at $\eta^2$ provides a quick way to orient to the major drivers of variation in coverage.
+In @tbl-Pearson-Poisson-ANOVA, only two main effects explain substantial portions of the variation: $\rho$ and $N$.
+The main effects of the factors that control the mean level of the variables have only minor influence.
+The single largest source of variation is the four-way interaction between all factors.
+With further study of the table, we can see that all of the terms that explain more than 10% of the variation involve $\rho$, $N$, or both factors.
+These observations suggest that $\rho$ and $N$ are the most important influences on coverage, and so should feature prominently in visualizations of the coverage results.
+Conversely, $\mu_1$ and $\lambda$ appear to be less influential, suggesting that they might be de-emphasized (or even aggregated over) in visualizations.
+
+Analysts who are familiar with factorial ANOVA might think to compute $\text{partial } \eta^2$ effect sizes as an aid to interpretation.
+Letting $SS_{q}$ denote the sum of squares attributable to term $q$ and $SS_{e}$ be a residual sum of squares, the partial $\eta^2$ effect size is 
+$$
+\text{partial } \eta^2_{q} = \frac{SS_q}{SS_q + SS_e}
+$$
+[@Levine2022partial]. 
+To compute $\text{partial }\eta^2$ in practice, one would need to use a simplified ANOVA model that does not include all possible interactions so that $SS_e$ is defined.
+
+@tbl-Pearson-Poisson-partial-ANOVA gives an example of one possible simplified model, which includes only the main effects and two-way interactions among the factors.
+Because the ANOVA comes from a full factorial design, the sums of squares and mean squares of the included terms are identical to those in @tbl-Pearson-Poisson-ANOVA.
+Because the simplified model includes a residual sum of squares, the table also includes $F$ statistics and p-values for each term.
+
+```{r}
+#| label: tbl-Pearson-Poisson-partial-ANOVA
+#| echo: false
+#| tbl-cap: Reduced ANOVA of coverage rates of 95% confidence intervals for Pearson's correlation coefficients under a bivariate Poisson data-generating process
+
+coverage_partial_ANOVA <- aov(
+  coverage ~ mu1 + lambda + rho + N + mu1:lambda + mu1:rho + mu1:N + lambda:rho + lambda:N + rho:N, 
+  data = Pearson_sims_clean
+)
+
+# Compute partial eta-squared
+coverage_partial_ANOVA <-
+  summary(coverage_partial_ANOVA)[[1]] |>
+  mutate(
+    `partial eta sq` = `Sum Sq` / (`Sum Sq` + `Sum Sq`[11]),
+    `partial eta sq` = if_else(row_number() == 11L, NA_real_, `partial eta sq`)
+  )
 
 
-Modeling is a key tool when analyzing results with only a few iterations per scenario.
-We discuss how to use modeling, therefore, to tackle such contexts.
-A particularly useful tool in this arena are random effect meta-models, which work with the individual run data.
-We discuss this approach in our final section.
+coverage_partial_ANOVA |> 
+  knitr::kable(
+    digits = c(0,5,5,3,3,3),
+    col.names = c("Term", "d.f.","Sum Sq.", "Mean Sq.","F stat.", "p-value", "$\\text{partial } \\eta^2$"),
+    escape = FALSE
+  )
+```
+
+We do not recommend using $\text{partial }\eta^2$ for interpreting simulation results.
+Unlike the basic $\eta^2$ measure, $\text{partial }\eta^2$ describes the magnitude of the sum of squares relative to _residual_ (unexplained) variation.
+Consequently, the $\text{partial }\eta^2$ effects for different terms are computed using different denominators, which makes it challenging to compare the effects for different terms or to summarize across several terms.
+The partial $\eta^2$ may seem appealing due to the availability of rules-of-thumb for characterizing effect magnitude, such as the proposal from @Cohen1988statistical that .0099 could be called a "small" effect; .0588 could be called a "medium" effect; and .1379 could be called a "large" effect.
+Perhaps these rules of thumb sometimes make sense in the context of empirical experiments where there is naturally occurring variation in the outcomes of different participants, but they have very little rationale in the context of factorial simulations, where the magnitude of $SS_e$ is an arbitrary function of how the simplified model is selected.
+See @Pierce2004cautionary and @Richardson2011eta for further discussion of the problems with $\text{partial }\eta^2$.
+
+In conventional applications of factorial ANOVA, one would typically interpret the hypothesis tests of each term to determine whether it explains more variation than would be expected by chance.
+However, conventional hypothesis tests are not generally interpretable when analyzing simulation results.
+In a fully saturated model that includes all possible interactions among the factors (as in @tbl-Pearson-Poisson-ANOVA), there are no replications available to compute a residual error and thus no obvious way to compute a p-value for a hypothesis test.
+Even in a simplified model for which it is possible to estimate residual error (as in @tbl-Pearson-Poisson-partial-ANOVA), the tests conventionally reported with ANOVA tables are predicated on the assumption that the unexplained variation in the results is homoskedastic, which may not be tenable for simulations. 
+Furthermore, simulation results contain Monte Carlo error due to generating a limited number of replications of the data-generating process, which the ANOVA does not take into account.
+Thus, we do not recommend reporting or interpreting the conventional inferential statistics reported in factorial ANOVA.
+Better to stick to the sums of squares and $\eta^2$ statistics.
+
+### Compact Factorial Summaries
+
+Full factorial ANOVA has lots of nice properties, but ANOVA tables are not a very easy format to interpret.
+Part of the difficulty is that they are often quite long:
+in a design with $K$ factors, the full factorial ANOVA will have $2^K - 1$ terms in all.
+Even with only four factors, as in the bivariate Poisson example,  @tbl-Pearson-Poisson-ANOVA, is fairly long because it includes all two- and three-way interactions, along with the four-way interaction term.
+In larger designs, it can easily grow to long to report or glean any useful information from it.
+
+A more compact summary can make for easier interpretation.
+We can construct one by grouping the sums of squares or $\eta^2$ effects based on which factors are involved and the order of the term. By order, we mean the number of factors involved in an interaction: first-order terms are the main effects, second-order terms are the two-way interactions, etc.
+To define this summary precisely, we will need some notation.
+Consider a design with $K$ factors in all, with sums of squares $SS_q$ for $q = 1,...,2^K - 1$.
+Let $I^{(k)}_q$ be an indicator for whether factor $k$ is involved in term $q$, and let $O_q = \sum_{k=1}^K I^{(k)}_q$ denote the order of term $q$.
+We will summarize the sums of squares into a table with $K$ rows and $K$ columns, where the entry in row $k$, column $m$ is the sum of all the sums of squares for terms of order $m$ that involve factor $k$.
+Formally,
+$$
+SS_{km} = \sum_{q=1}^{2^K - 1} SS_q \times I^{(k)}_q \times I(O_q = m).
+$$
+We can also compute a total for each factor by summing across all $K$ orders:
+$$
+SST_{k} = \sum_{m=1}^K SS_{km} = \sum_{q=1}^{2^K - 1} SS_q \times I^{(k)}_q.
+$$
+This factor-specific total sum of squares describes the amount of variation that can be explained by _any_ term involving factor $k$.
+For both $SS_{(k)m}$ and $SST_{(k)}$, we can rescale by the total sums of squares $SST = \sum_{q=1}^{2^K - 1} SS_q$ to translate the sums of squares into an $\eta^2$-like proportion of variance explained by the group of terms. Thus, let $\eta^2_{(k)m} = SS_{(k)m} / SST$ and $\eta^2_{(k)} = SST_{(k)} / SST$. 
+
+The simhelpers package includes a function `factorial_summary()` that will compute the compact $K \times K$ summary table.
+The following code applies this function to the 4-factor design in the bivariate Poisson example:
+
+```{r}
+library(simhelpers)
+
+ANOVA_summary <- factorial_summary(
+  data = Pearson_sims_clean,
+  y = "coverage",
+  factors = c("mu1","lambda","rho","N")
+)
+```
+
+The resulting table is based on sums of squares. 
+Dividing by the total sums of squares yields an $\eta^2$ for each factor and order. 
+
+@tbl-Pearson-Poisson-compact-eta-sq displays the resulting table of $\eta^2$ values for each factor and order.
+The construction of this table has some nuance to it that warrants explanation.
+First, observe that within a row, the $\eta^2$ values are distinct because they involve terms of different order.
+As a result, the $\eta^2$ values of each order add up to the total in the final column.
+The column of first-order $\eta^2$ values are identical to the main effects of each factor and so are uniquely attributable to the factor.
+However, all higher-order $\eta^2$ values include multiple terms, and these combinations of terms are overlapping.
+For instance, the second-order $\eta^2$ for $\mu_1$ involves all two-way interactions with the other three terms, the second-order $\eta^2$ value for $\lambda$ involves all two-way interactions with the other three terms, and both of these include the two-way interaction between $\mu_1$ and $\lambda$. 
+As a result, the second-order terms cannot simply be added up to get the total $\eta^2$ of all second-order interactions.
+
+```{r}
+#| label: tbl-Pearson-Poisson-compact-eta-sq
+#| echo: !expr knitr::is_html_output()
+#| tbl-cap: Compact $\\eta^2$ summary table of coverage rates of 95% confidence intervals for Pearson's correlation coefficients under a bivariate Poisson data-generating process
+
+eta_sq_summary <-
+  ANOVA_summary |>
+  mutate(
+    across(c(`Order 1`:Sum), ~ .x / Sum[factor=="Total"])
+  )
+
+eta_sq_summary |>
+  knitr::kable(
+    digits = 3
+  )
+```
+
+The total $\eta^2_{(k)}$ for each factor can be interpreted like a variable importance measure.
+It measures the proportion of the total variation that would be left _unexplained_ if factor $k$ were entirely removed from the ANOVA (that is, if all terms involving factor $k$ were omitted).
+By this measure, the factor implicated in the largest proportion of the variation in coverage is $\rho$ with $\eta^2_{\rho} = `{r} round(eta_sq_summary$Sum[eta_sq_summary$factor=="rho"], 2)`$, 
+followed by $N$ ($\eta^2_{N} = `{r} round(eta_sq_summary$Sum[eta_sq_summary$factor=="N"], 2)`$), 
+then $\mu_1$ ($\eta^2_{\mu_1} = `{r} round(eta_sq_summary$Sum[eta_sq_summary$factor=="mu1"], 2)`$), 
+then $\lambda$ ($\eta^2_{\lambda} = `{r} round(eta_sq_summary$Sum[eta_sq_summary$factor=="lambda"], 2)`$).
+
+
 
 
 ## Aggregating performance measures {#sec-aggregation-notes}
@@ -111,7 +314,7 @@ The question is then, is this a major problem or a minor problem.
 As we show next, it is a minor problem: the bias we get is very small, even for a modest number of simulation replicates per scenario.
 
 To show that we can usually ignore these concerns, first write $\widehat{Var}_s = Var_s + e_s$.
-The $e_s$ term is the Monte Carlo error, with $E[e_s] = 0$ and, following @MCSE-bias-SE-RMSE, a Monte Carlo variance of
+The $e_s$ term is the Monte Carlo error, with $E[e_s] = 0$ and, following @sec-MCSE-bias-SE-RMSE, a Monte Carlo variance of
 $$
 E[e_s^2] = Var[e_s] \approx \frac{(\kappa_s - 1)\, Var_s^2}{R},
 $$
